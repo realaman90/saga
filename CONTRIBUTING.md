@@ -1,6 +1,20 @@
 # Change something in Saga
 
-Thank you for looking under the hood. Small fixes can go straight to a pull request. For anything bigger, [open an issue](https://github.com/realaman90/saga/issues) first, so nobody builds the same thing twice.
+Thank you for looking under the hood. Everybody can suggest a change, and you don’t need to ask first for a small fix. For anything bigger, [open an issue](https://github.com/realaman90/saga/issues) before you start, so nobody builds the same thing twice.
+
+Found something that isn’t safe? Please don’t open an issue or a pull request. [SECURITY](SECURITY.md) says how to tell us privately.
+
+## How a change gets in
+
+1. [Fork Saga](https://github.com/realaman90/saga/fork) and make a branch for one change.
+2. Make the change, and add a test if it fixes a bug.
+3. Run `npm test`, and try it by hand in the app.
+4. Open a pull request to `main` and fill in the form that appears.
+5. The engine’s tests start by themselves. For your first change, a maintainer starts them.
+6. A maintainer reads it and may ask questions. If you change something after that, they look again.
+7. When the tests pass and every question is settled, the maintainer merges it.
+
+Nobody can push to `main` directly, and only maintainers can merge. Several small pull requests are easier to read than one big one.
 
 ## Run it
 
@@ -45,6 +59,6 @@ Write the way you’d explain it to a friend: short sentences, no technical term
 
 The English text is also its own name, so there are no codes to look up. After adding or changing one, run `node Scripts/words.mjs collect`. `node Scripts/words.mjs check` tells you which languages in `Resources/*.lproj` still miss it. Can’t write one of them? Say so in the pull request, and leave it out rather than guess.
 
-## Sending your change
+## Licence
 
-Run `npm test` first and say in the pull request what you tried by hand. Add a test when you fix a bug. By sending a change you agree that it can be shared under this project’s [licence](LICENSE).
+By sending a change you agree that it can be shared under this project’s [licence](LICENSE).
