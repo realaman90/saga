@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "https://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+  <key>CFBundleDevelopmentRegion</key><string>en</string>
+  <key>CFBundleName</key><string>Saga</string>
+  <key>CFBundleDisplayName</key><string>Saga</string>
+  <key>CFBundleExecutable</key><string>Saga</string>
+  <key>CFBundleIdentifier</key><string>com.realaman90.saga</string>
+  <key>CFBundleIconFile</key><string>Saga.icns</string>
+  <key>CFBundlePackageType</key><string>APPL</string>
+  <key>CFBundleInfoDictionaryVersion</key><string>6.0</string>
+  <key>CFBundleVersion</key><string>19</string>
+  <key>CFBundleShortVersionString</key><string>0.1.0</string>
+  <key>LSMinimumSystemVersion</key><string>14.0</string>
+  <key>NSHighResolutionCapable</key><true/>
+  <key>NSPrincipalClass</key><string>NSApplication</string>
+  <key>NSMicrophoneUsageDescription</key><string>When you start the mic, Native Live streams audio to your chosen provider. Standard uses on-device speech or sends clips to your speech provider.</string>
+  <key>NSSpeechRecognitionUsageDescription</key><string>Transcribe commands on this Mac. Your task model receives the text.</string>
+  <key>NSScreenCaptureUsageDescription</key><string>Read controls and verify actions. If you opt in, share checked task images or live front-window images with your chosen providers. When you ask for captions, hear the app you choose.</string>
+  <key>NSAccessibilityUsageDescription</key><string>Control the keyboard, mouse and visible apps for your tasks.</string>
+</dict>
+</plist>

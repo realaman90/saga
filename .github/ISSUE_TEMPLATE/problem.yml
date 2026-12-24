@@ -1,0 +1,24 @@
+name: Something went wrong
+description: Saga did the wrong thing, or nothing at all
+body:
+  - type: markdown
+    attributes:
+      value: Please leave out passwords, keys and anything private from pictures and text.
+  - type: textarea
+    id: asked
+    attributes: { label: "What did you ask Saga?", placeholder: "“How do I make this page dark?”" }
+    validations: { required: true }
+  - type: textarea
+    id: happened
+    attributes: { label: "What happened, and what did you expect?" }
+    validations: { required: true }
+  - type: input
+    id: app
+    attributes: { label: "Which app or website were you in?" }
+  - type: input
+    id: brain
+    attributes: { label: "Who does the thinking?", description: "You’ll find it in Settings → Brain", placeholder: "ChatGPT plan, GPT-6.1 Terra" }
+  - type: input
+    id: version
+    attributes: { label: "Saga and macOS version", placeholder: "0.1.0 on macOS 26" }
+    validations: { required: true }

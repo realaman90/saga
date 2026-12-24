@@ -1,0 +1,4 @@
+"NSAccessibilityUsageDescription" = "Styrer tastaturet, musen og synlige apps, så dine opgaver kan løses.";
+"NSMicrophoneUsageDescription" = "Når du tænder mikrofonen, sender Native Live lyden direkte til den udbyder, du har valgt. Standard bruger talegenkendelse på denne Mac eller sender korte optagelser til din udbyder af talegenkendelse.";
+"NSScreenCaptureUsageDescription" = "Læser knapper, felter og links og tjekker, at handlinger lykkes. Hvis du siger ja, deles tjekkede billeder fra opgaver eller livebilleder af det forreste vindue med de udbydere, du har valgt. Når du beder om undertekster, høres den app, du vælger.";
+"NSSpeechRecognitionUsageDescription" = "Det, du siger, bliver skrevet ned på denne Mac. Din opgavemodel får teksten.";

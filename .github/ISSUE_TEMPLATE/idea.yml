@@ -1,0 +1,10 @@
+name: An idea
+description: Something Saga should help with
+body:
+  - type: textarea
+    id: moment
+    attributes: { label: "When would you use it?", description: "Tell us about the moment, not the feature" }
+    validations: { required: true }
+  - type: textarea
+    id: say
+    attributes: { label: "What would you say to Saga?" }

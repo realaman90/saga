@@ -1,0 +1,4 @@
+"NSAccessibilityUsageDescription" = "Sert à contrôler le clavier, la souris et les apps visibles pour vos tâches.";
+"NSMicrophoneUsageDescription" = "Quand vous démarrez le micro, Native Live transmet l’audio en direct au fournisseur que vous avez choisi. Le mode Standard transcrit la voix sur ce Mac ou envoie de courts enregistrements à votre fournisseur de transcription.";
+"NSScreenCaptureUsageDescription" = "Sert à lire les boutons, les champs et les liens, et à vérifier les actions. Si vous l’acceptez, des images vérifiées de la tâche ou des images en direct de la fenêtre active sont envoyées aux fournisseurs que vous avez choisis. Quand vous demandez des sous-titres, sert aussi à entendre l’app que vous choisissez.";
+"NSSpeechRecognitionUsageDescription" = "Transcrit vos paroles sur ce Mac. Votre modèle de tâche reçoit le texte.";

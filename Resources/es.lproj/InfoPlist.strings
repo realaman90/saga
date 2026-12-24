@@ -1,0 +1,4 @@
+"NSAccessibilityUsageDescription" = "Controla el teclado, el ratón y las apps visibles para hacer tus tareas.";
+"NSMicrophoneUsageDescription" = "Cuando activas el micrófono, Native Live transmite el audio al proveedor que elijas. El modo estándar usa el reconocimiento de voz de este Mac o envía fragmentos a tu proveedor de voz.";
+"NSScreenCaptureUsageDescription" = "Lee los controles y verifica las acciones. Si das tu permiso, comparte imágenes revisadas de las tareas o imágenes en directo de la ventana activa con los proveedores que elijas. Cuando pides subtítulos, oye la app que elijas.";
+"NSSpeechRecognitionUsageDescription" = "Las órdenes se transcriben en este Mac. Tu modelo de tareas recibe el texto.";

@@ -1,0 +1,4 @@
+"NSAccessibilityUsageDescription" = "Styr tangentbordet, musen och synliga appar för att utföra dina uppgifter.";
+"NSMicrophoneUsageDescription" = "När du slår på mikrofonen strömmar Native Live ljudet till leverantören du har valt. Standard använder röstigenkänningen på din Mac eller skickar korta klipp till din leverantör för röstigenkänning.";
+"NSScreenCaptureUsageDescription" = "Läser av knappar och fält och kontrollerar att det som görs blir rätt. Om du säger ja delas kontrollerade bilder från uppgifter, eller livebilder av fönstret längst fram, med leverantörerna du har valt. När du ber om undertexter hörs appen du väljer.";
+"NSSpeechRecognitionUsageDescription" = "Skriver ner dina kommandon på din Mac. Modellen du har valt för uppgifter får texten.";

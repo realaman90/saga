@@ -1,0 +1,4 @@
+"NSAccessibilityUsageDescription" = "Saga ohjaa näppäimistöä, hiirtä ja näkyvissä olevia appeja tehtäviäsi varten.";
+"NSMicrophoneUsageDescription" = "Kun käynnistät mikrofonin, Native Live lähettää äänen suorana valitsemallesi palveluntarjoajalle. Tavallinen tila käyttää tämän Macin puheentunnistusta tai lähettää äänipätkiä valitsemallesi puhepalvelulle.";
+"NSScreenCaptureUsageDescription" = "Saga lukee painikkeet, kentät ja linkit ja tarkistaa, että toiminnot onnistuivat. Jos annat luvan, valitsemasi palveluntarjoajat saavat tarkistettuja kuvia tehtävistä tai suoraa kuvaa päällimmäisestä ikkunasta. Kun pyydät tekstitystä, Saga kuulee valitsemasi apin.";
+"NSSpeechRecognitionUsageDescription" = "Puhutut pyynnöt muutetaan tekstiksi tällä Macilla. Tehtävämallisi saa tekstin.";

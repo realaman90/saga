@@ -1,0 +1,5 @@
+/* What macOS shows when it asks for a permission. The same words are in Info.plist. */
+"NSMicrophoneUsageDescription" = "When you start the mic, Native Live streams audio to your chosen provider. Standard uses on-device speech or sends clips to your speech provider.";
+"NSSpeechRecognitionUsageDescription" = "Transcribe commands on this Mac. Your task model receives the text.";
+"NSScreenCaptureUsageDescription" = "Read controls and verify actions. If you opt in, share checked task images or live front-window images with your chosen providers. When you ask for captions, hear the app you choose.";
+"NSAccessibilityUsageDescription" = "Control the keyboard, mouse and visible apps for your tasks.";
