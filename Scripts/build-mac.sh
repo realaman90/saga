@@ -46,7 +46,7 @@ if [[ "${SAGA_RELEASE:-0}" == 1 && "${SAGA_ACCOUNTS:-off}" == local ]]; then
 fi
 plutil -lint "$app/Contents/Info.plist"
 cp .build/policy.js Resources/LivePeer.js Resources/saga_face.json Resources/saga_doodles.json "$assets/"
-# The logos of AI services are not in the public repository. Without them Settings shows plain drawings.
+# Without the logos of AI services, Settings shows plain drawings.
 if [[ -d Resources/logos ]]; then
   mkdir -p "$assets/logos"
   cp Resources/logos/*.webp "$assets/logos/"

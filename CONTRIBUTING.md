@@ -23,7 +23,7 @@ The tests use made-up data. They don’t open your notes, your keys or a paid se
 |---|---|
 | `Sources/Saga` | The Mac app: the notch, listening, looking, clicking, settings |
 | `Engine` | The rules: which step is allowed next, and what counts as done |
-| `Resources` | The app’s settings file, face and characters |
+| `Resources` | The app’s settings file, face, characters and logos |
 | `Tests` | Checks for both halves |
 | `Docs/GUIDE.md` | How every part behaves |
 

@@ -1022,7 +1022,7 @@ extension NativeChecks {
     small.orderOut(nil)
     setup.hideFromSharing(false)
     try require(Section.allCases.map(\.rawValue) == ["Talk and see", "Brain", "Memory", "Shortcuts", "Account"])
-    // Every logo that is shown exists, or none: the public repository leaves them out. The others are drawn, never copied.
+    // Every logo that is shown exists, or none, in a copy that left them out. The others are drawn, never copied.
     let logos = URL(fileURLWithPath: "Resources/logos")
     let here = FileManager.default.fileExists(atPath: logos.path)
     Logo.folder = logos

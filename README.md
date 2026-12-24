@@ -58,10 +58,10 @@ Saga’s screens come in English, Danish, Finnish, French, Hindi, Spanish and Sw
 | Do this | And Saga |
 |---|---|
 | Hold <kbd>⌘</kbd> and talk | listens, and starts when you let go |
-| Tap <kbd>⌘</kbd> twice | keeps listening until you tap twice again |
+| Tap <kbd>⌘</kbd> twice | keeps listening until you tap twice again, or until it has been quiet for a while |
 | Press <kbd>⌘</kbd> <kbd>⇧</kbd> <kbd>K</kbd> | opens, so you can type |
-| Say “stop” or press <kbd>Esc</kbd> | stops what it’s doing |
-| Click, scroll or type while it works | lets go, and you’re in charge again |
+| Press <kbd>Esc</kbd>, or say “stop” while it listens | stops what it’s doing |
+| Click, scroll or type while it moves the mouse or types | lets go, and you’re in charge again |
 
 ## Pick your own brain
 
@@ -104,10 +104,10 @@ The [guide](Docs/GUIDE.md) describes every part.
 ## Privacy
 
 - **No tracking, and no account needed.** If you want one, it’s only your email, so you can hear about new versions.
-- **What you ask goes to the AI you picked.** None of it goes to us.
+- **What you ask goes to the AI you picked**, and to the quick helper if you chose one. None of it goes to us.
 - **Your AI can get a picture of your screen when you ask something.** Passwords, card numbers and codes Saga finds are covered first, and one switch turns the pictures off.
-- **Private windows and password apps** are left out of the picture.
-- **Your keys** stay in your Mac’s Keychain.
+- **Password apps, and private windows Saga recognises,** are left out of the picture. It can miss one.
+- **Your keys** are stored in your Mac’s Keychain. Each one goes only to the company it belongs to.
 
 [Everything that can leave your Mac](PRIVACY.md), in one table.
 
@@ -142,7 +142,7 @@ Yes. Saga draws its own at the top of the screen, and you can drag it anywhere y
 <details>
 <summary><b>Can it send or delete something by accident?</b></summary><br>
 
-Saga asks you first before it presses a button that says Send, Pay or Delete. Press <kbd>Esc</kbd> to stop it at any time.
+Saga asks you first before it presses a button it recognises as Send, Pay or Delete. It can miss one, so keep an eye on it when it matters. A drawing is different: ask Saga to erase something in it, and it does that right away, unless the app itself warns you. Press <kbd>Esc</kbd> to stop it at any time.
 </details>
 
 <details>

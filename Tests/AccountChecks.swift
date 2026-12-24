@@ -914,7 +914,7 @@ extension NativeChecks {
     try require(build.contains("${SAGA_ACCOUNTS:-off}") && build.contains("A release can't use the sign-in server"))
     let info = NSDictionary(contentsOfFile: "Resources/Info.plist")!
     try require(info["SagaAccounts"] == nil)
-    // The public repository has no logos.
+    // A copy may leave the logos out.
     let logo = NSImage(contentsOfFile: "Resources/logos/google.webp")
     try require(logo != nil || !FileManager.default.fileExists(atPath: "Resources/logos"))
   }

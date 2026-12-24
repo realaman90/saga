@@ -1,9 +1,9 @@
 Names and logos
 
-The names and logos of AI services belong to their owners. Their logo files are
-not part of this repository, so a copy you build yourself shows a plain drawing
-instead. The name Saga, its face and its icon belong to KontentPlus. The licence
-for the code does not cover any of them.
+The logos in Resources/logos belong to their owners. Saga shows them so you can
+tell which service you are choosing, and none of these companies made or approved
+Saga. The name Saga, its face and its icon belong to KontentPlus. The licence for
+the code does not cover any of them.
 
 The recording in Docs/pictures/demo.webp shows the article “Owl” on Wikipedia,
 https://en.wikipedia.org/wiki/Owl, by its authors, and in it the photo “Bubo bubo
