@@ -54,7 +54,10 @@ jobs:
     steps:
       - uses: actions/checkout@v7
       - if: runner.os == 'Linux'
-        run: sudo apt-get update -q && sudo apt-get install -qy xvfb openbox at-spi2-core dbus-x11 fonts-noto-core
+        # Ubuntu keeps browsers it doesn't know from making their own safe room. On this machine they may.
+        run: |
+          sudo apt-get update -q && sudo apt-get install -qy xvfb openbox at-spi2-core dbus-x11 fonts-noto-core
+          sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
       - run: cargo test -p saga-probe && cargo build -p saga-probe
         shell: bash
         working-directory: Desktop

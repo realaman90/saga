@@ -252,6 +252,17 @@ fn breathe(time: Duration) {
     }
 }
 
+/// Who has this place on the screen, and who is in front.
+fn over(x: i32, y: i32) -> String {
+    let who = |window: HWND| unsafe {
+        let top = GetAncestor(window, GA_ROOT);
+        let mut class = [0u16; 256];
+        let size = GetClassNameW(top, &mut class);
+        format!("{:?} of class {}", title(top), String::from_utf16_lossy(&class[..size.max(0) as usize]))
+    };
+    unsafe { format!("here is {}, in front is {}", who(WindowFromPoint(POINT { x, y })), who(GetForegroundWindow())) }
+}
+
 /// The colour of one dot in a picture of the whole screen.
 fn dot(x: i32, y: i32) -> Result<u32, String> {
     unsafe {
@@ -321,11 +332,7 @@ fn unseen() -> Result<String, String> {
         hides.map_err(plain)?;
         match (seen == PINK, hidden == PINK) {
             (true, false) => Ok("yes".into()),
-            (false, _) => Err(format!(
-                "the drawing wasn't there to begin with ({seen:06x}, screen {}×{})",
-                GetSystemMetrics(SM_CXSCREEN),
-                GetSystemMetrics(SM_CYSCREEN)
-            )),
+            (false, _) => Err(format!("the drawing wasn't there to begin with ({seen:06x}); {}", over(300, 300))),
             (_, true) => Err("the drawing is still in the picture".into()),
         }
     }
@@ -381,7 +388,11 @@ fn typing() -> Result<String, String> {
         if typed == WORDS {
             Ok("yes, also å and हि".into())
         } else {
-            Err(format!("{typed:?} arrived, {sent} of {} keys went out, in front: {front}", keys.len()))
+            Err(format!(
+                "{typed:?} arrived, {sent} of {} keys went out, in front: {front}; {}",
+                keys.len(),
+                over(place.left + 200, place.top + 60)
+            ))
         }
     }
 }

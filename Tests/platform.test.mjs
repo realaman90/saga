@@ -62,13 +62,27 @@ test("the model speaks of Ctrl and Alt, and the app hears the same", async () =>
 });
 
 test("keys that belong to the system are never pressed", async () => {
-	for (const target of ["Ctrl+Q", "Ctrl+Alt+Delete", "Alt+Ctrl+Delete", "Ctrl+Alt+T", "Ctrl+Shift+Escape", "Windows+L", "Super+L", "Alt+F4"]) {
+	for (const target of [
+		"Ctrl+Q", "Ctrl+Alt+Delete", "Alt+Ctrl+Delete", "Ctrl+Alt+T", "ctrl+alt+t", "Control+Alt+T", "Command+Option+T", "Ctrl+Alt+T ",
+		"Ctrl+Shift+Escape", "Ctrl+Escape", "Alt+Tab", "Shift+Alt+Tab", "Alt+Space", "Alt+Escape", "Windows+L", "Super+L", "Alt+F4",
+	]) {
 		const task = begin("press the keys that help", windows);
 		await task.take();
 		await task.feed(answer({ op: "observe", target: "window" }));
 		await task.feed({ turn: 1, result: "observed", controls: ["Search"], foreground: "Planner" });
 		const next = await task.feed(answer({ op: "key", target }));
 		assert.notEqual(next.type, "step", target);
+	}
+	// However it is written: with an escaped letter, or as a later step of a plan.
+	for (const output of [
+		String.raw`{"op":"key","target":"\u0043trl+Alt+T"}`, String.raw`{"op":"key","target":"Ctrl\u002bAlt+T"}`, '{ "op" : "key" , "target" : "Alt+Tab" }',
+		answer({ op: "key", target: "Ctrl+F", nextActions: [{ op: "key", target: "Ctrl+Alt+T" }] }),
+	]) {
+		const task = begin("press the keys that help", linux);
+		await task.take();
+		await task.feed(answer({ op: "observe", target: "window" }));
+		await task.feed({ turn: 1, result: "observed", controls: ["Search"], foreground: "Planner" });
+		assert.notEqual((await task.feed(output)).type, "step", output);
 	}
 });
 
@@ -97,4 +111,14 @@ test("a doubled key in the model’s answer is still refused", async () => {
 	await task.take();
 	const next = await task.feed('{"op":"observe","op":"key","target":"Ctrl+F"}');
 	assert.notEqual(next.type, "step");
+});
+
+test("words that only look like keys stay as they are", async () => {
+	for (const said of ["Ctrl+F", "Command+F"]) {
+		const task = begin(`type ${said}`, windows);
+		await task.take();
+		const step = await task.feed(answer({ op: "type", target: said }));
+		assert.equal(step.op, "type");
+		assert.equal(step.target, said);
+	}
 });

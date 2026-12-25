@@ -57,6 +57,7 @@ import {
 	needsPet,
 	overlayRules,
 } from "./overlay.js";
+import { answered } from "./platform.js";
 
 const uuidPattern = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/iu;
 const shortSnapshotIdPattern = /^[A-Za-z0-9][A-Za-z0-9._:-]{0,31}$/;
@@ -588,13 +589,13 @@ function decodeInstruction(output: string): Instruction {
 		(order.captions && order.op !== "search")
 	)
 		throw new Halt("invalid-instruction", `field combination not allowed for op "${order.op}"`);
-	return order;
+	return answered(order);
 }
 
 export type LiveDeps = {
 	decision: boolean;
 	windowGuidance?: boolean;
-	plan(frame: SagaFrame, menu?: WindowCommands, selection?: ZoomSelection | "zoomed" | "button"): Promise<{ output: string; fast: boolean; refused?: string }>;
+	plan(frame: SagaFrame, menu?: WindowCommands, selection?: ZoomSelection | "zoomed" | "button"): Promise<{ output: string; fast: boolean }>;
 	step: (order: {
 		op: string;
 		target: string;
@@ -1383,7 +1384,7 @@ export async function runLive(asked: LiveRequest, d: LiveDeps, now = new Date())
 		const ending = !direct && !queuedNext && calm && planEnds && settled(r.text, last, view, progress, presses);
 		const local = direct ?? queuedNext ?? (ending ? { op: "done" } : undefined);
 		if (!local) planEnds = false;
-		const proposed: { output: string; fast: boolean; refused?: string } = local
+		const proposed = local
 			? { output: JSON.stringify(local), fast: false }
 			: await d.plan(checked);
 		// Saga used to refuse this wording, so it never gets to type without a
@@ -1409,7 +1410,6 @@ export async function runLive(asked: LiveRequest, d: LiveDeps, now = new Date())
 		let fulfillsClick = false;
 		let earlyReturn: { type: "complete" } | { type: "display"; text: string; surface: string; limited?: string; show?: string } | { type: "result"; status: string; suggestion?: string } | { type: "memory"; status: string; topic?: string; value?: string; kind?: string } | undefined;
 		try {
-			if (proposed.refused) throw new Halt("invalid-instruction", proposed.refused);
 			order = decodeInstruction(proposed.output);
 			if (r.memoryWrite) {
 				if (turn !== 1 || proposed.fast || order.finding || order.remaining || order.next.length || order.color || order.browser)

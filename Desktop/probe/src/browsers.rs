@@ -69,16 +69,32 @@ pub fn here() -> Vec<Browser> {
         .collect()
 }
 
-/// Both windows. They close when this goes away.
+/// The windows of one round. They close when this goes away.
 pub struct Open {
-    first: Child,
-    second: Option<Child>,
+    started: Vec<Child>,
     profile: PathBuf,
+    count: usize,
+    asked: bool,
+}
+
+impl Open {
+    /// The end of the title of every page in this round.
+    pub fn round(&self) -> String {
+        crate::page::round_name(&self.count.to_string())
+    }
+
+    /// What the browser wrote when it didn't work. The end of it.
+    pub fn complaints(&self) -> Vec<String> {
+        let all = std::fs::read(self.profile.join("complaints")).unwrap_or_default();
+        let all =
+            String::from_utf8_lossy(&all).lines().map(|line| line.chars().take(300).collect()).collect::<Vec<_>>();
+        all[all.len().saturating_sub(12)..].to_vec()
+    }
 }
 
 impl Browser {
-    /// An ordinary window first, and then a private one out of the same browser, as a person would.
-    pub fn open(&self, language: &str, server: u16, asked: bool) -> (Open, String) {
+    /// Starts it with an empty profile and an ordinary window.
+    pub fn open(&self, language: &str, server: u16, asked: bool) -> Open {
         static COUNT: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
         let count = COUNT.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
         let profile = std::env::temp_dir().join(format!("saga-probe-{}-{count}", std::process::id()));
@@ -98,7 +114,16 @@ impl Browser {
             words += "user_pref(\"browser.startup.homepage_override.mstone\", \"ignore\");\n";
             std::fs::write(profile.join("user.js"), words).expect("settings for the profile");
         }
-        let start = |private: bool| {
+        let mut open = Open { started: Vec::new(), profile, count, asked };
+        self.add(&mut open, language, server, false);
+        open
+    }
+
+    /// One more window out of the same browser, as a person would open it. The browser has to be
+    /// there already, or it starts a second time.
+    pub fn add(&self, open: &mut Open, language: &str, server: u16, private: bool) {
+        let (profile, count) = (&open.profile, open.count);
+        {
             let mut run = Command::new(&self.program);
             let page = format!("http://127.0.0.1:{server}/{}/{count}", if private { "two" } else { "one" });
             if self.kind == Kind::Firefox {
@@ -106,16 +131,13 @@ impl Browser {
                 if cfg!(windows) {
                     run.arg("-wait-for-browser");
                 }
-                run.arg("-profile")
-                    .arg(&profile)
-                    .arg(if private { "-private-window" } else { "-new-window" })
-                    .arg(page);
+                run.arg("-profile").arg(profile).arg(if private { "-private-window" } else { "-new-window" }).arg(page);
             } else {
                 run.arg(format!("--user-data-dir={}", profile.display()))
                     .args(["--no-first-run", "--no-default-browser-check", "--disable-sync", "--new-window"])
                     .arg(format!("--lang={language}"));
                 run.env("LANGUAGE", language);
-                if asked {
+                if open.asked {
                     run.arg(self.ask);
                 }
                 if private {
@@ -125,18 +147,17 @@ impl Browser {
             }
             #[cfg(unix)]
             std::os::unix::process::CommandExt::process_group(&mut run, 0);
-            run.stdin(Stdio::null()).stdout(Stdio::null()).stderr(Stdio::null()).spawn().expect("the browser starts")
-        };
-        let first = start(false);
-        std::thread::sleep(Duration::from_secs(4));
-        let second = start(true);
-        (Open { first, second: Some(second), profile }, crate::page::round_name(&count.to_string()))
+            let complaints = std::fs::OpenOptions::new().create(true).append(true).open(profile.join("complaints"));
+            let run = run.stdin(Stdio::null()).stdout(Stdio::null());
+            let run = run.stderr(complaints.map_or_else(|_| Stdio::null(), Stdio::from));
+            open.started.push(run.spawn().expect("the browser starts"));
+        }
     }
 }
 
 impl Drop for Open {
     fn drop(&mut self) {
-        for child in [Some(&mut self.first), self.second.as_mut()].into_iter().flatten() {
+        for child in &mut self.started {
             let id = child.id();
             #[cfg(windows)]
             let _ = Command::new("taskkill").args(["/F", "/T", "/PID", &id.to_string()]).output();

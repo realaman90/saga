@@ -15,7 +15,7 @@ import { workbook } from "./workbook.js";
 import { menuRules } from "./browsing.js";
 import { choiceRules } from "./buttons.js";
 import { parseOverlaySceneJSON, mergeOverlayUpdate } from "./overlay.js";
-import { answered, inward, outward, Platform, runsOn } from "./platform.js";
+import { inward, outward, Platform, runsOn } from "./platform.js";
 
 export { workbook, parseOverlaySceneJSON, mergeOverlayUpdate };
 
@@ -66,12 +66,12 @@ function planned(value: unknown) {
 	if (value && typeof value === "object" && !Array.isArray(value)) {
 		const record = value as Record<string, unknown>;
 		if (record.fast === true && typeof record.output === "string" && record.output.length <= 65536) {
-			return { ...answered(record.output.trim()), fast: true };
+			return { output: record.output.trim(), fast: true };
 		}
 	}
 	if (typeof value !== "string" || value.length > 65536) throw new Halt("invalid-instruction", "output must be a JSON string");
 	const output = value.trim().replace(/^```(?:json)?\s*([\s\S]*?)\s*```$/i, "$1");
-	return { ...answered(output), fast: false };
+	return { output, fast: false };
 }
 
 export function start(json: string) {

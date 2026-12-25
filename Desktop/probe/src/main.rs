@@ -121,6 +121,10 @@ fn main() {
                 }
             }
             table += &format!("| {who} | {} |\n", row.join(" | "));
+            if found.is_empty() {
+                println!("  it doesn't open here, so no more of it");
+                break;
+            }
         }
     }
     if !languages {
@@ -158,13 +162,23 @@ fn visit(browser: &Browser, language: &str, server: u16, needs_asking: &mut bool
         if !asked && *needs_asking {
             continue;
         }
-        let (open, round) = browser.open(language, server, asked);
-        let end = Instant::now() + Duration::from_secs(18);
-        while Instant::now() < end {
+        let mut open = browser.open(language, server, asked);
+        let round = open.round();
+        let mut second = false;
+        let end = Instant::now() + Duration::from_secs(35);
+        let mut patience = end;
+        while Instant::now() < end.min(patience) {
             std::thread::sleep(Duration::from_millis(700));
             match system::look(&round) {
                 Ok(found) => last = found,
                 Err(why) => println!("  couldn't look: {why}"),
+            }
+            if !second && !last.is_empty() {
+                // A new browser needs a moment before it takes orders.
+                std::thread::sleep(Duration::from_millis(1500));
+                browser.add(&mut open, language, server, true);
+                second = true;
+                patience = Instant::now() + Duration::from_secs(15);
             }
             if last.len() >= 2
                 && last.iter().all(|look| look.fields.iter().any(|field| field.name.contains(page::SECRET_NAME)))
@@ -183,6 +197,7 @@ fn visit(browser: &Browser, language: &str, server: u16, needs_asking: &mut bool
         }
         println!("  {} windows, and not every field was there in time", last.len());
         last.iter().for_each(show);
+        open.complaints().iter().for_each(|line| println!("  it says: {line}"));
         shut(open, &round);
     }
     last
