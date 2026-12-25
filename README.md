@@ -45,8 +45,6 @@
 
 You need a Mac with macOS 14 or later, Apple Silicon or Intel.
 
-> The website opens soon, with the finished app. Until then you can [build Saga yourself](#build-it-yourself).
-
 1. Download Saga from **[heysaga.app](https://heysaga.app)**, open the file and drag Saga into **Applications**.
 2. Open Saga. It walks you through two permissions: **Accessibility**, so it can click and type, and **Screen Recording**, so it can see what you’re asking about.
 3. Choose who does the thinking in **Settings → Brain**.

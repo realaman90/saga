@@ -38,7 +38,9 @@ extension NativeChecks {
       [secret])
     let bar = MadeUpWindow.Part(
       "toolbar", kAXToolbarRole, CGRect(x: 200, y: 100, width: 800, height: 40), [:],
-      (0..<crowd).map { MadeUpWindow.Part("bookmark \($0)", kAXButtonRole) }
+      ["Back", "Forward", "Reload"].map {
+        MadeUpWindow.Part($0, kAXButtonRole, .zero, [kAXDescriptionAttribute: $0])
+      } + (0..<crowd).map { MadeUpWindow.Part("bookmark \($0)", kAXButtonRole) }
         + (badge.map { [MadeUpWindow.Part("badge", kAXStaticTextRole, .zero, [kAXValueAttribute: $0])] } ?? []))
     // Some browsers name the page on the window and keep the rest to themselves.
     var says: [String: Any] = [kAXTitleAttribute: title, kAXSubroleAttribute: kAXStandardWindowSubrole]

@@ -46,6 +46,7 @@ import AppKit
     let browsers = BrowserTarget.everyID
     var unseen = Set<CGWindowID>()
     var never = Set<CGWindowID>()
+    var signed = Set<CGWindowID>()
     // Browsers that don't answer may not hold up everything else.
     let end = ContinuousClock.now + .milliseconds(600)
     for (pid, windows) in Dictionary(grouping: rows, by: \.pid)
@@ -64,53 +65,74 @@ import AppKit
       }.map(\.id)
       never.formUnion(named)
       guard browser else { continue }
-      unseen.formUnion(
-        owner.map { hidden(windows, named: Set(named), of: $0, strictly: strictly, until: end) }
-          ?? Set(windows.map(\.id)))
+      guard let owner else {
+        unseen.formUnion(windows.map(\.id))
+        continue
+      }
+      let found = hidden(windows, named: Set(named), of: owner, strictly: strictly, until: end)
+      unseen.formUnion(found.out)
+      signed.formUnion(found.signed)
     }
-    if let front { unseen.remove(front) }
+    // A sign that came after the first look still counts.
+    if let front, !signed.contains(front) { unseen.remove(front) }
     return unseen.union(never)
   }
 
   /// Some browsers show only in the toolbar that a window is private. Once a browser has one, a
   /// window or a menu of it that can't be placed stays out as well.
+  /// `signed`: the ones that have the sign themselves, without a doubt.
   private static func hidden(
     _ windows: [Row], named: Set<CGWindowID>, of app: NSRunningApplication, strictly: Bool,
     until end: ContinuousClock.Instant
-  ) -> Set<CGWindowID> {
+  ) -> (out: Set<CGWindowID>, signed: Set<CGWindowID>) {
     let everything = Set(windows.map(\.id))
     let root = AXUIElementCreateApplication(app.processIdentifier)
     AXUIElementSetMessagingTimeout(root, 0.25)
     guard .now < end, AXIsProcessTrusted(), let known = axValueOf(root, kAXWindowsAttribute) as? [AXUIElement]
-    else { return everything }
+    else { return (everything, []) }
     var open = [(title: String, box: CGRect)]()
     var closed = [(title: String, box: CGRect)]()
+    var signs = [(title: String, box: CGRect)]()
+    var doubts = [(title: String, box: CGRect)]()
+    // Two windows in one place are told apart by their names. `all`: every window was looked at.
+    func signed(all: Bool = true) -> Set<CGWindowID> {
+      Set(
+        windows.filter { row in
+          let here = signs.filter { row.isAt($0.box) }
+          let others = (doubts + open).filter { row.isAt($0.box) }
+          return !here.isEmpty && others.isEmpty && all
+            || !row.title.isEmpty && here.contains { $0.title == row.title }
+              && !others.contains { $0.title == row.title }
+        }.map(\.id))
+    }
     for window in known {
-      guard .now < end else { return everything }
+      guard .now < end else { return (everything, signed(all: false)) }
       AXUIElementSetMessagingTimeout(window, 0.25)
       if axValueOf(window, kAXMinimizedAttribute) as? Bool == true { continue }
       // Only what is on screen can be in the picture. Going through a toolbar takes a moment.
       guard let box = rect(window), windows.contains(where: { $0.isAt(box) }) else { continue }
       let title = (axValueOf(window, kAXTitleAttribute) as? String ?? "")
         .trimmingCharacters(in: .whitespacesAndNewlines)
-      if PrivacyFilter.isPrivateWindow(window, of: app, title: title, until: end) {
-        closed.append((title, box))
-      } else {
+      let side = PrivacyFilter.side(of: window, in: app, title: title, until: end)
+      if side == .plain {
         open.append((title, box))
+      } else {
+        closed.append((title, box))
+        if side == .hidden { signs.append((title, box)) } else { doubts.append((title, box)) }
       }
     }
     if named.isEmpty && closed.isEmpty {
-      if open.isEmpty { return everything }
+      if open.isEmpty { return (everything, []) }
       // A menu has no name. A window that has one, and that the browser doesn't tell about, could be
       // a private one.
-      return Set(
-        windows.filter { row in
-          strictly
-            ? !isKnown(row, among: windows, open: open)
-            : !row.title.isEmpty && !open.contains { row.isAt($0.box) }
-        }.map(\.id))
+      let out = windows.filter { row in
+        strictly
+          ? !isKnown(row, among: windows, open: open)
+          : !row.title.isEmpty && !open.contains { row.isAt($0.box) }
+      }
+      return (Set(out.map(\.id)), [])
     }
-    return everything.subtracting(
+    let out = everything.subtracting(
       windows.filter { row in
         let here = open.filter { row.isAt($0.box) }
         guard !named.contains(row.id), !here.isEmpty else { return false }
@@ -121,6 +143,7 @@ import AppKit
           || !row.title.isEmpty && here.contains { $0.title == row.title }
             && !rivals.contains { $0.title == row.title }
       }.map(\.id))
+    return (out, signed())
   }
 
   /// Whether the browser told about exactly this window. One it told about can't speak for another

@@ -1206,6 +1206,7 @@
 "Your brain found the buttons itself." = "मेरे दिमाग़ ने बटन ख़ुद ढूँढे।";
 "Your brain got no pictures." = "मेरे दिमाग़ को कोई तस्वीर नहीं मिली।";
 "Your brain’s model can’t look at pictures. Pick one that can." = "मेरे दिमाग़ का मॉडल तस्वीरें नहीं देख सकता। ऐसा चुनें, जो देख सके।";
+"Your browser hasn’t told me yet if this window is private, so I’m not looking. Ask me again in a moment." = "आपके ब्राउज़र ने अभी नहीं बताया कि यह विंडो निजी है या नहीं, इसलिए मेरी आँखें बंद हैं। थोड़ी देर में मुझसे फिर कहें।";
 "Your ChatGPT plan" = "आपका ChatGPT प्लान";
 "Your ChatGPT plan doesn’t include that model. Pick another one." = "आपके ChatGPT प्लान में यह मॉडल नहीं है। कोई और चुनें।";
 "Your Claude plan" = "आपका Claude प्लान";

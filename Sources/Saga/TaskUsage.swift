@@ -146,12 +146,17 @@ struct TaskUsage {
   }
   private(set) var result: Result?
   private(set) var failure: Stop?
+  /// It stopped because a browser hadn't told yet if its window is private.
+  private var browserUntold = false
   private(set) var hint: AccessHint?
   // Store only enum values and counters. Resolve human-readable copy locally
   // when displayed. Model IDs are editable strings and stay in Settings.
   var code: String? { failure?.rawValue ?? result?.rawValue }
   var outcome: String? {
     if let hint { return hint.message }
+    if failure == .sensitive {
+      return browserUntold ? PrivacyFilter.notToldYet : PrivacyFilter.privateInFront
+    }
     if let failure { return failure.explanation }
     switch result {
     case .verified: return translated("Done, and I checked it.")
@@ -169,6 +174,7 @@ struct TaskUsage {
     self.buttons = buttons
     self.scrolls = scrolls
     self.failure = failure
+    browserUntold = failure == .sensitive && PrivacyFilter.couldNotTell
     self.hint = hint
     result = nil
     guard failure == nil else { return }

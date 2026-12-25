@@ -1206,6 +1206,7 @@
 "Your brain found the buttons itself." = "Hjärnan hittade knapparna själv.";
 "Your brain got no pictures." = "Hjärnan fick inga bilder.";
 "Your brain’s model can’t look at pictures. Pick one that can." = "Hjärnans modell kan inte se bilder. Välj en som kan.";
+"Your browser hasn’t told me yet if this window is private, so I’m not looking. Ask me again in a moment." = "Din webbläsare har inte sagt än om det här fönstret är privat, så jag tittar inte. Be mig igen om en liten stund.";
 "Your ChatGPT plan" = "Ditt ChatGPT-abonnemang";
 "Your ChatGPT plan doesn’t include that model. Pick another one." = "Den modellen ingår inte i ditt ChatGPT-abonnemang. Välj en annan.";
 "Your Claude plan" = "Ditt Claude-abonnemang";

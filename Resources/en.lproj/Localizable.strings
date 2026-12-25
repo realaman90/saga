@@ -1206,6 +1206,7 @@
 "Your brain found the buttons itself." = "Your brain found the buttons itself.";
 "Your brain got no pictures." = "Your brain got no pictures.";
 "Your brain’s model can’t look at pictures. Pick one that can." = "Your brain’s model can’t look at pictures. Pick one that can.";
+"Your browser hasn’t told me yet if this window is private, so I’m not looking. Ask me again in a moment." = "Your browser hasn’t told me yet if this window is private, so I’m not looking. Ask me again in a moment.";
 "Your ChatGPT plan" = "Your ChatGPT plan";
 "Your ChatGPT plan doesn’t include that model. Pick another one." = "Your ChatGPT plan doesn’t include that model. Pick another one.";
 "Your Claude plan" = "Your Claude plan";

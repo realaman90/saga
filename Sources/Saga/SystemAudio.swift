@@ -190,10 +190,11 @@ enum CallAppCheck {
       return row[kCGWindowName as String] as? String
     }
     if let problem = CallAppCheck.allowed(app, titles: titles, excluded: excluded) { return problem }
-    guard AXIsProcessTrusted() else { return app.isBrowser ? .cannotCheck : nil }
+    let browser = app.isBrowser || WindowSide.isBrowser(running)
+    guard AXIsProcessTrusted() else { return browser ? .cannotCheck : nil }
     let problem = privateWindow(running, excluded: excluded)
     // Only a browser can hide a private window from the check above.
-    return problem == .unreadable && !app.isBrowser ? nil : problem
+    return problem == .unreadable && !browser ? nil : problem
   }
 
   /// Some browsers only say "Private" in the toolbar. A window never changes sides, but its toolbar
@@ -234,8 +235,9 @@ enum CallAppCheck {
           continue
         }
         if let known { plain[known].looks += 1 } else { plain.append((window, 1)) }
-      } else if typingSecret() {
-        // The shared check also says no while a password is being typed, so it says nothing now.
+      } else if typingSecret() || PrivacyFilter.couldNotTell {
+        // The shared check also says no while a password is being typed, and to a browser that is too
+        // slow to answer. Neither says that a window is private.
         problem = .unreadable
       } else {
         return .privateWindow

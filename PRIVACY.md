@@ -34,7 +34,7 @@ When you pick another AI, the new one gets the same as the last one did: what yo
 
 ## What Saga covers or skips
 
-Before a picture leaves your Mac, Saga looks for passwords that show, one-time codes, keys and card numbers, and covers them. It stops in a focused password box, a password app, a window it can’t read, or a window your browser shows as private. A private window somewhere else on your screen, and an app you told Saga to skip, are left out of the picture. If the browser is too slow to say that a window is private, Saga can’t know. It can miss something, so keep what must stay secret off the screen while you share it.
+Before a picture leaves your Mac, Saga looks for passwords that show, one-time codes, keys and card numbers, and covers them. It stops in a focused password box, a password app, a window it can’t read, or a window your browser shows as private. A private window somewhere else on your screen, and an app you told Saga to skip, are left out of the picture. If the browser is too slow to say what a window is, Saga takes no picture until it knows. It can miss something, so keep what must stay secret off the screen while you share it.
 
 This is about pictures. If you ask Saga for something while a private window is in front, it doesn’t tell your AI which website is open there, as long as the browser shows that the window is private. A website you asked Saga to open is part of what you said. The names of buttons, links and fields can still go to your AI, like in any other window. The same goes for a browser you told Saga to skip.
 

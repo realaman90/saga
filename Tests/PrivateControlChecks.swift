@@ -4,7 +4,13 @@ import ApplicationServices
 /// A window that only exists in a check. While there is one, the accessibility calls below answer for
 /// it and write down every question, so a check can tell what Saga looked at. No real app is asked
 /// anything in that time.
-nonisolated(unsafe) var madeUpWindow: MadeUpWindow?
+var madeUpWindow: MadeUpWindow? {
+  get { madeUpLock.withLock { nowMadeUp } }
+  set { madeUpLock.withLock { nowMadeUp = newValue } }
+}
+nonisolated(unsafe) private var nowMadeUp: MadeUpWindow?
+/// A longer look at a window goes on beside everything else.
+private let madeUpLock = NSRecursiveLock()
 
 final class MadeUpWindow {
   final class Part {
@@ -39,8 +45,24 @@ final class MadeUpWindow {
   /// Where somebody types.
   var focus: Part?
   /// Every window the app says it has. It says nothing when this is nil.
-  var windows: [Part]?
-  private(set) var asked: [(part: String, what: String)] = []
+  var windows: [Part]? { didSet { madeUpLock.withLock { places = nil } } }
+  private var questions: [(part: String, what: String)] = []
+  private(set) var asked: [(part: String, what: String)] {
+    get { madeUpLock.withLock { questions } }
+    set { madeUpLock.withLock { questions = newValue } }
+  }
+  /// The app answers only one question at a time.
+  var single = false
+  /// What went away, or fails, while it is asked.
+  var broken: String? {
+    get { madeUpLock.withLock { gone } }
+    set { madeUpLock.withLock { gone = newValue } }
+  }
+  private var gone: String?
+  /// What is out of sight.
+  var away: String?
+  /// Everything in it, to find quickly in a crowded toolbar.
+  private var places: [AXUIElement: Part]?
   /// What the window is called from now on.
   var title: String?
   /// The number of the app it belongs to. Finder's, unless a check says otherwise.
@@ -54,8 +76,13 @@ final class MadeUpWindow {
   }
 
   func part(_ element: AXUIElement) -> Part? {
-    (window.all + (main?.all ?? []) + (windows ?? []).flatMap(\.all))
-      .first { CFEqual($0.element, element) }
+    madeUpLock.withLock {
+      let all = places ?? Dictionary(
+        (window.all + (main?.all ?? []) + (windows ?? []).flatMap(\.all)).map { ($0.element, $0) },
+        uniquingKeysWith: { first, _ in first })
+      places = all
+      return all[element]
+    }
   }
   func isSlow(_ element: AXUIElement, _ what: String) -> Bool {
     slow.map { $0.what == what && $0.part == part(element)?.name ?? "app" } ?? false
@@ -73,10 +100,17 @@ final class MadeUpWindow {
 
   func forget() { asked = [] }
 
+  /// It belongs to a window from an earlier check.
+  func isOver(_ element: AXUIElement) -> Bool {
+    var pid: pid_t = 0
+    ApplicationServices.AXUIElementGetPid(element, &pid)
+    return pid > 900_000 && part(element) == nil
+  }
+
   func answer(_ element: AXUIElement, _ what: String) -> CFTypeRef? {
     guard let part = part(element) else {
       // The app itself, whichever one it is.
-      asked.append(("app", what))
+      madeUpLock.withLock { questions.append(("app", what)) }
       switch what {
       case kAXFocusedWindowAttribute: return window.element
       case kAXMainWindowAttribute: return (main ?? window).element
@@ -85,8 +119,9 @@ final class MadeUpWindow {
       default: return nil
       }
     }
-    asked.append((part.name, what))
+    madeUpLock.withLock { questions.append((part.name, what)) }
     if part === window, what == kAXTitleAttribute, let title { return title as CFTypeRef }
+    if what == "AXHidden", part.name == away { return true as CFTypeRef }
     return part.answers[what] as CFTypeRef?
   }
 }
@@ -103,6 +138,7 @@ func AXUIElementCopyAttributeValue(
     return ApplicationServices.AXUIElementCopyAttributeValue(element, name, value)
   }
   if made.isSlow(element, name as String) { return .cannotComplete }
+  if let broken = made.broken, broken == made.part(element)?.name { return .invalidUIElement }
   value.pointee = made.answer(element, name as String)
   return value.pointee == nil ? .noValue : .success
 }
@@ -115,7 +151,13 @@ func AXUIElementCopyMultipleAttributeValues(
   guard let made = madeUpWindow else {
     return ApplicationServices.AXUIElementCopyMultipleAttributeValues(element, names, options, values)
   }
-  values.pointee = (names as? [String] ?? []).map { made.answer(element, $0) ?? kCFNull } as CFArray
+  if made.isOver(element) || made.broken.map({ $0 == made.part(element)?.name }) == true {
+    return .invalidUIElement
+  }
+  if made.single { return .notImplemented }
+  let names = names as? [String] ?? []
+  if names.contains(where: { made.isSlow(element, $0) }) { return .cannotComplete }
+  values.pointee = names.map { made.answer(element, $0) ?? kCFNull } as CFArray
   return .success
 }
 

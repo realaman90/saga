@@ -4262,6 +4262,7 @@ final class OverlayController {
           targetView = nil
         }
         guard let view = targetView else { continue }
+        guard await WindowSide.settle(view.window, of: targetApp) else { continue }
         let axTitle = (axValueOf(view.window, kAXTitleAttribute) as? String) ?? ""
         guard (try? Sharing.check(targetApp, view)) != nil,
           PrivacyFilter.shouldCaptureForeground(

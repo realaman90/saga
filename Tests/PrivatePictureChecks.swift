@@ -11,7 +11,9 @@ extension NativeChecks {
   ) -> MadeUpWindow.Part {
     let bar = MadeUpWindow.Part(
       "toolbar", kAXToolbarRole, CGRect(x: box.minX, y: box.minY, width: box.width, height: 40), [:],
-      (0..<crowd).map { MadeUpWindow.Part("bookmark \($0)", kAXButtonRole) }
+      ["Back", "Forward", "Reload"].map {
+        MadeUpWindow.Part($0, kAXButtonRole, .zero, [kAXDescriptionAttribute: $0])
+      } + (0..<crowd).map { MadeUpWindow.Part("bookmark \($0)", kAXButtonRole) }
         + (badge.map { [MadeUpWindow.Part("badge", kAXStaticTextRole, .zero, [kAXValueAttribute: $0])] } ?? []))
     let button = MadeUpWindow.Part(
       "button", kAXButtonRole, CGRect(x: box.minX + 40, y: box.minY + 200, width: 120, height: 30),
@@ -92,6 +94,19 @@ extension NativeChecks {
     let twins = [row(1, mine, "News", left), row(2, mine, "News", left)]
     check("two with one name", unseen([news, twin], twins), [1, 2])
     check("two with one name, one in front", unseen([news, twin], twins, front: 1), [2])
+    // Its sign came after the first look.
+    check("a private window in front", unseen([news, clinic], both, front: 2), [2])
+    check(
+      "a private window in front of an ordinary one in the same place",
+      unseen([news, above], [both[0], row(2, mine, "Clinic", left)], front: 2), [2])
+    check(
+      "a private window in front that got slow",
+      unseen([news, clinic], both, front: 2, slow: ("badge", kAXValueAttribute)), [2])
+    // Whoever asked for the picture looked at the one in front. Without an answer that stays so.
+    let unknown = browserWindow("Clinic", at: right, badge: "Private")
+    check(
+      "a slow window in front",
+      unseen([news, unknown], both, front: 2, slow: ("badge", kAXValueAttribute)), [])
 // The app calls it something else than the system does.
     check(
       "a private name only the system has",
@@ -138,6 +153,7 @@ extension NativeChecks {
       ("a page about private browsing", browserWindow("incognito - Google Search - Browser", at: left)),
       ("a private sign", browserWindow("Clinic", at: left, badge: "Private")),
       ("a private title", browserWindow("Clinic (Incognito)", at: left)),
+      ("a private sign that is slow to come", browserWindow("Clinic", at: left, badge: "Private")),
     ] {
       for request in ["What does this page say?", "Book a visit here"] {
         let net = FixtureTransport()
@@ -149,6 +165,7 @@ extension NativeChecks {
         let made = MadeUpWindow(window)
         made.owner = mine
         made.windows = [window]
+        if what.hasSuffix("slow to come") { made.slow = ("toolbar", kAXChildrenAttribute) }
         madeUpWindow = made
         defer { madeUpWindow = nil }
         let op = Operator()
@@ -177,8 +194,206 @@ extension NativeChecks {
         }
       }
     }
+    try await slowBrowsers(browser, mine, finder)
     try await realPicture()
     print("Pictures: private windows and skipped apps are never in one, in front or behind.")
+  }
+
+  /// A browser that is too slow to say what its window is gets no picture. An ordinary window isn't
+  /// held up by that for long, and other apps aren't at all.
+  @MainActor private static func slowBrowsers(
+    _ browser: NSRunningApplication, _ mine: pid_t, _ finder: NSRunningApplication
+  ) async throws {
+    func bar(_ parts: [MadeUpWindow.Part]) -> MadeUpWindow.Part {
+      MadeUpWindow.Part(
+        "window", kAXWindowRole, left,
+        [kAXTitleAttribute: "Clinic", kAXSubroleAttribute: kAXStandardWindowSubrole],
+        [MadeUpWindow.Part("toolbar", kAXToolbarRole, left, [:], parts)])
+    }
+    func buttons(_ count: Int = 3) -> [MadeUpWindow.Part] {
+      (0..<count).map { MadeUpWindow.Part("button", kAXButtonRole, .zero, [kAXTitleAttribute: "Button \($0)"]) }
+    }
+    func badge(_ says: String = kAXValueAttribute) -> MadeUpWindow.Part {
+      MadeUpWindow.Part("badge", kAXStaticTextRole, .zero, [says: "Private"])
+    }
+    func show(_ window: MadeUpWindow.Part, slow: (String, String)? = nil, owner: pid_t? = nil) {
+      let made = MadeUpWindow(window)
+      made.owner = owner ?? mine
+      made.windows = [window]
+      made.slow = slow.map { (part: $0.0, what: $0.1) }
+      madeUpWindow = made
+    }
+    func may(_ app: NSRunningApplication? = nil, strictly: Bool = false) -> Bool {
+      PrivacyFilter.shouldCaptureForeground(
+        app: app ?? browser, window: madeUpWindow!.window.element, windowTitle: "Clinic",
+        excludedBundleIDs: [], forTask: true, strictly: strictly)
+    }
+    func settle(_ app: NSRunningApplication? = nil) async {
+      await WindowSide.settle(madeUpWindow!.window.element, of: app ?? browser)
+    }
+    func check(_ what: String, _ right: Bool) {
+      guard right else { fatalError("Slow browsers: \(what)") }
+    }
+    func askedToolbar() -> Bool { madeUpWindow!.asked.contains { $0.part == "toolbar" } }
+    defer { madeUpWindow = nil }
+    let private_ = "Something private is in front"
+
+    // Every question about the toolbar can be the slow one.
+    for slow in [
+      ("window", kAXRoleAttribute), ("window", kAXChildrenAttribute), ("toolbar", kAXRoleAttribute),
+      ("toolbar", kAXChildrenAttribute), ("button", kAXTitleAttribute), ("button", "AXHidden"),
+    ] {
+      show(bar(buttons()), slow: slow)
+      check("a picture without knowing, \(slow)", !may() && !may(strictly: true))
+      check("no word about it", PrivacyFilter.couldNotTell)
+      check("the wrong words", !Stop.sensitive.explanation.hasPrefix(private_))
+    }
+    // The browser answers again.
+    show(bar(buttons()))
+    check("an ordinary window", may())
+    show(bar(buttons() + [badge()]))
+    check("a private window", !may() && !PrivacyFilter.couldNotTell)
+    check("the words for something private", Stop.sensitive.explanation.hasPrefix(private_))
+    show(bar(buttons() + [badge()]))
+    madeUpWindow!.single = true
+    check("a private window, one question at a time", !may() && !PrivacyFilter.couldNotTell)
+    show(bar(buttons()))
+    madeUpWindow!.single = true
+    check("an ordinary window, one question at a time", may())
+    show(bar(buttons()), slow: ("button", kAXHelpAttribute))
+    madeUpWindow!.single = true
+    check("a slow window, one question at a time", !may() && PrivacyFilter.couldNotTell)
+    show(bar(buttons(1000)))
+    // A busy Mac can need more than one short look.
+    check("a crowded toolbar", (0..<8).contains { _ in may() })
+    show(bar(buttons(1000) + [badge()]))
+    check(
+      "a crowded toolbar with a private sign",
+      (0..<8).contains { _ in !may() && !PrivacyFilter.couldNotTell } && !may())
+    // Far too much for the short look. The longer one gets to the end, and then it is known.
+    show(bar(buttons(2500)))
+    check("a picture before the end of the toolbar", !may() && PrivacyFilter.couldNotTell)
+    await settle()
+    check("a window that was read to the end", may())
+    show(bar(buttons(2500) + [badge()]))
+    check("a sign at the end of a long toolbar, too early", !may() && PrivacyFilter.couldNotTell)
+    await settle()
+    check("a sign at the end of a long toolbar", !may() && !PrivacyFilter.couldNotTell)
+
+    // A button that only looked like a private sign doesn't block a window for good.
+    let bank = bar(buttons() + [badge()])
+    show(bank)
+    check("a window with a button that looks like a private sign", !may())
+    madeUpWindow!.away = "badge"
+    check("right after that button is gone", !may())
+    let since = ContinuousClock.now
+
+    // What was found counts for a moment, and then a slow browser is asked again.
+    let plain = bar(buttons())
+    show(plain)
+    check("a window before its browser gets slow", may())
+    show(plain, slow: ("toolbar", kAXChildrenAttribute))
+    check("a window right after its browser got slow", may())
+    try await Task.sleep(for: .milliseconds(5100))
+    check("a slow window after a while", !may() && PrivacyFilter.couldNotTell)
+    var start = ContinuousClock.now
+    await settle()
+    check("a browser that hangs", !may() && .now - start < .milliseconds(4500))
+    start = .now
+    await settle()
+    check("waiting twice for a browser that hangs", .now - start < .milliseconds(600))
+
+    // Every private sign that was seen counts, also when the browser is slow or hides it afterwards.
+    let sign = badge()
+    let toolbar = MadeUpWindow.Part("toolbar", kAXToolbarRole, left, [:], buttons() + [sign])
+    let clinic = MadeUpWindow.Part(
+      "window", kAXWindowRole, left, [kAXTitleAttribute: "Clinic"], [toolbar])
+    show(clinic)
+    check("a private window that answers", !may() && !PrivacyFilter.couldNotTell)
+    show(clinic, slow: ("toolbar", kAXChildrenAttribute))
+    check("a private window that got slow", !may() && !PrivacyFilter.couldNotTell)
+    show(clinic)
+    madeUpWindow!.broken = "toolbar"
+    check("a private window without its toolbar", !may())
+    try await Task.sleep(for: .milliseconds(1100))
+    check("a private window without its toolbar, later", !may())
+
+    // The toolbar is crowded and puts the sign away.
+    show(clinic)
+    madeUpWindow!.away = "badge"
+    check("a private window that puts its sign away", !may() && !PrivacyFilter.couldNotTell)
+    // A name that told, and then a slow browser.
+    let named = bar(buttons())
+    show(named)
+    check("an ordinary window before its name", may())
+    check(
+      "a private name",
+      !PrivacyFilter.shouldCaptureForeground(
+        app: browser, window: named.element, windowTitle: "Clinic (Incognito)", excludedBundleIDs: [],
+        forTask: true))
+    show(named, slow: ("toolbar", kAXChildrenAttribute))
+    check("a window that had a private name", !may() && PrivacyFilter.couldNotTell)
+    show(named)
+    check("a page that was only called private", may())
+    // What Saga remembers by itself never leans on an earlier look.
+    let earlier = bar(buttons())
+    show(earlier)
+    check("an ordinary window before its browser got slow", may())
+    show(earlier, slow: ("toolbar", kAXChildrenAttribute))
+    check("a slow window for the memory", !may(strictly: true))
+    // The label came, the rest of the answer didn't.
+    let half = bar(buttons() + [badge(kAXTitleAttribute)])
+    show(half, slow: ("badge", kAXHelpAttribute))
+    madeUpWindow!.single = true
+    check("a private label in half an answer", !may() && !PrivacyFilter.couldNotTell)
+
+    // A new window has next to nothing in its toolbar. It gets a second before that counts.
+    show(bar([]))
+    check("a window that just opened", !may() && PrivacyFilter.couldNotTell)
+    start = .now
+    await settle()
+    check("a window that stays without buttons", may() && .now - start < .milliseconds(2400))
+    // So does one where a part went away while it was asked.
+    show(bar(buttons() + [badge()]))
+    madeUpWindow!.broken = "badge"
+    check("a sign that couldn’t be read", !may() && PrivacyFilter.couldNotTell)
+    madeUpWindow!.broken = nil
+    await settle()
+    check("a sign that can be read again", !may() && !PrivacyFilter.couldNotTell)
+    // The sign comes while the longer look goes on.
+    let late = bar([badge()])
+    show(late)
+    madeUpWindow!.broken = "badge"
+    let looked = Task { await WindowSide.settle(late.element, of: browser) }
+    try await Task.sleep(for: .milliseconds(300))
+    madeUpWindow!.broken = nil
+    _ = await looked.value
+    check("a sign that came late", !may() && !PrivacyFilter.couldNotTell)
+    // It closes while Saga waits, and another one can be in its place.
+    let leaving = bar([])
+    show(leaving)
+    let waited = Task { await WindowSide.settle(leaving.element, of: browser) }
+    try await Task.sleep(for: .milliseconds(300))
+    madeUpWindow!.broken = "window"
+    let stayed = await waited.value
+    check("a window that closed during the wait", !stayed && !may())
+    // A window that closed says nothing about the next one.
+    let closing = bar(buttons())
+    show(closing)
+    check("a window before it closes", may())
+    madeUpWindow!.broken = "window"
+    check("a window that closed", !may())
+    let rest = Duration.milliseconds(10_100) - (.now - since)
+    if rest > .zero { try await Task.sleep(for: rest) }
+    show(bank)
+    madeUpWindow!.away = "badge"
+    check("a while after that button is gone", may())
+
+    // Other apps have no private windows.
+    show(bar(buttons()), slow: ("toolbar", kAXChildrenAttribute), owner: finder.processIdentifier)
+    check("another slow app", may(finder))
+    check("another slow app, for the memory", !may(finder, strictly: true) && !PrivacyFilter.couldNotTell)
+    print("Slow browsers: no picture until Saga knows, and ordinary windows aren’t held up.")
   }
 
   private static let paint = CGRect(x: 60, y: 120, width: 160, height: 120)

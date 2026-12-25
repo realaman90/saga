@@ -20,6 +20,21 @@ private let sagaTaskLog = Logger(subsystem: "com.realaman90.saga", category: "ta
     window = view.window
   }
 
+  /// `inView`, with time for a slow browser to say what its window is. When something else is in front
+  /// or on top by then, it isn't what was meant, and nothing may be typed or closed there.
+  static func inViewSettled() async throws -> NavigationWindow? {
+    let front = NSWorkspace.shared.frontmostApplication
+    let top = VisionAnchors.frontmostNonSagaWindowSnapshot(passingPrivate: false)?.windowID
+    if let seen = inView() { return seen }
+    guard PrivacyFilter.couldNotTell, let top else { return nil }
+    await WindowSide.settleFront(behind: true)
+    let seen = inView()
+    guard NSWorkspace.shared.frontmostApplication == front,
+      VisionAnchors.frontmostNonSagaWindowSnapshot(passingPrivate: false)?.windowID == top
+    else { throw Stop.focus }
+    return seen
+  }
+
   /// The window the person sees behind Saga, or behind an app that has no window open. Nothing when
   /// the one on top must be left alone, even if there is another behind it.
   static func inView() -> NavigationWindow? {
@@ -242,6 +257,17 @@ extension Operator {
       excludedBundleIDs: skipped, forTask: true)
   }
 
+  /// `mayFollow`, with time for a slow browser to say what its window is. Somebody can go to yet
+  /// another app during that wait. What they asked for wasn't meant for that one. A browser that never
+  /// answers doesn't end the task. It only gets no picture.
+  private func follows(_ app: NSRunningApplication) async throws -> Bool {
+    if mayFollow(app) { return true }
+    guard PrivacyFilter.couldNotTell else { return false }
+    await WindowSide.settleFront()
+    guard NSWorkspace.shared.frontmostApplication == app else { throw Stop.focus }
+    return mayFollow(app) || PrivacyFilter.couldNotTell
+  }
+
   // Bring Saga's bound target window back to the front when focus drifts
   // transiently without user takeover (e.g. non-activating bar, popup dismissal,
   // or macOS focus shift). Never refocuses protected apps (Keychain, Settings, etc.).
@@ -396,9 +422,11 @@ extension Operator {
   private func pushLiveFrameIfActive(
     _ brain: Brain, app: NSRunningApplication, view: Viewport
   ) async {
+    guard brain.liveTurn?.video == true else { return }
+    guard await WindowSide.settle(view.window, of: app) else { return }
     let excluded = Preferences.shared.excludedBundleIDs
     let title = (axValueOf(view.window, kAXTitleAttribute) as? String) ?? ""
-    guard brain.liveTurn?.video == true, !Task.isCancelled, !Sharing.secureTyping,
+    guard !Task.isCancelled, !Sharing.secureTyping,
       app != .current, !Sharing.protectedApp(app.bundleIdentifier ?? ""),
       CGPreflightScreenCaptureAccess(),
       (try? Sharing.check(app, view)) != nil,
@@ -443,10 +471,16 @@ extension Operator {
       AXIsProcessTrusted(), !Sharing.secureTyping
     else { return nil }
     let saga = NSWorkspace.shared.frontmostApplication == .current
-    let prior = saga ? NavigationWindow.inView() : prior
-
     let clean = normalized(text)
     let wantsApp = clean.firstMatch(of: /\b(?:open|launch|switch to|go to|show|focus)\b/) != nil
+    // Opening an app doesn't wait for a slow browser behind Saga.
+    var behind = prior
+    if saga {
+      behind = wantsApp ? NavigationWindow.inView() : nil
+      if !wantsApp { behind = try await NavigationWindow.inViewSettled() }
+    }
+    let prior = behind
+
     let wantsClick = clean.firstMatch(of: /\b(?:click|press|tap|hit|select)\b/) != nil
 
     let runningApps: [String] =
@@ -617,6 +651,8 @@ extension Operator {
       try MacAccess.current.requireDesktop()
       try validate()
     }
+    guard await WindowSide.settle(tree.view.window, of: tree.app) else { throw Stop.changed }
+    try recheck()
     guard mayPicture(tree.app, tree.view) else {
       try Sharing.check(tree.app, tree.view)
       brain.usedControlsOnly()
@@ -697,7 +733,15 @@ extension Operator {
     let foreground = NSWorkspace.shared.frontmostApplication
     // Saga itself is in front after a click on its bar. The person means the window behind it, and
     // never the one from a moment ago when something else, perhaps private, lies on top now.
-    let resume = foreground == .current ? NavigationWindow.inView() : nil
+    // Somebody who names an app doesn't mean that window, so nobody waits for it then.
+    let resume: NavigationWindow?
+    if foreground != .current {
+      resume = nil
+    } else if appHint?.fact != nil {
+      resume = NavigationWindow.inView()
+    } else {
+      resume = try await NavigationWindow.inViewSettled()
+    }
     let sameWindow =
       foreground == .current
       ? resume.map { seen in prior.map { CFEqual($0.window, seen.window) } == true } == true
@@ -782,6 +826,8 @@ extension Operator {
         } else {
           throw Stop.focus
         }
+        try Sharing.check(captureApp, targetView)
+        guard await WindowSide.settle(targetView.window, of: captureApp) else { throw Stop.focus }
         try Sharing.check(captureApp, targetView)
         let axTitle = (axValueOf(targetView.window, kAXTitleAttribute) as? String) ?? ""
         guard
@@ -1071,8 +1117,8 @@ extension Operator {
             throw Stop.sensitive
           }
           if strict() || currentFront == .current && turn == 1 { throw Stop.focus }
-          guard ["visit", "search", "focus"].contains(op) || mayFollow(currentFront) else {
-            throw Stop.sensitive
+          if !["visit", "search", "focus"].contains(op) {
+            guard try await follows(currentFront) else { throw Stop.sensitive }
           }
           switched = true
           front = currentFront.processIdentifier
@@ -1537,7 +1583,8 @@ extension Operator {
           } else if steps == 0, browser == nil, lookup == nil, draft == nil, content == nil,
             zoom == nil, !privateVisit, !privateWindow,
             Self.windowless(NSWorkspace.shared.frontmostApplication),
-            let seen = NavigationWindow.inView(),
+            let seen = try await NavigationWindow.inViewSettled(),
+            Self.windowless(NSWorkspace.shared.frontmostApplication),
             await refocus(app: seen.app, window: seen.window, overEmpty: true)
           {
             front = seen.app.processIdentifier
@@ -1790,8 +1837,8 @@ extension Operator {
       // is evidence for the planner, never permission to press a guess.
       if result == "missing" && front != latest.app.processIdentifier { throw Stop.focus }
       // Somebody went elsewhere while Saga was only looking.
-      if op == "observe", latest.app.processIdentifier != known, !mayFollow(latest.app) {
-        throw Stop.sensitive
+      if op == "observe", latest.app.processIdentifier != known {
+        guard try await follows(latest.app) else { throw Stop.sensitive }
       }
       scene = latest
       front = latest.app.processIdentifier
@@ -1874,9 +1921,10 @@ extension Operator {
         let closeUp = op == "sheet" || op == "clickAt" || op == "dragAt"
           || onlyFront || scrollProof != nil
           || (observing && !everything && (target == "window" || (!visual && brain.prefersWindow)))
+        try tick("privacy")
+        guard await WindowSide.settle(latest.view.window, of: latest.app) else { throw Stop.changed }
         try latest.validate()
         try scrollProof?.validate()
-        try tick("privacy")
         let deadline = min(
           stepStarted.advanced(by: .seconds(op == "sheet" ? 33 : everything ? 18 : 13)),
           ContinuousClock.now.advanced(by: .seconds(everything ? 12 : 7)))
@@ -1889,12 +1937,16 @@ extension Operator {
           isolatedWindow = window
           return { try await window.checkedJPEG() }
         }
-        // Names alone wouldn't do: the model would ask for the picture again and again.
-        guard mayPicture(latest.app, latest.view) else { throw Stop.sensitive }
+        // Names alone wouldn't do: the model would ask for the picture again and again. Only while a
+        // browser is too slow to say what its window is, they have to.
+        let named = buttons?.wire.isEmpty == false || !names.isEmpty
+        let may = mayPicture(latest.app, latest.view)
+        guard may || PrivacyFilter.couldNotTell && observing && browser == nil && !visual && named
+        else { throw Stop.sensitive }
         let checked = try await ScreenCheck.observation(
           until: deadline, closeUp: closeUp, observing: observing && browser == nil,
-          visualQuestion: visual, hasControls: buttons?.wire.isEmpty == false || !names.isEmpty,
-          preparing: actionView && !everything && ReaderPreparation.shared.preparing,
+          visualQuestion: visual, hasControls: named,
+          preparing: !may || actionView && !everything && ReaderPreparation.shared.preparing,
           display: {
             let surface = WindowSurface.visible(
               pid: latest.app.processIdentifier, bounds: latest.view.box, window: latest.view.window)
@@ -1961,9 +2013,9 @@ extension Operator {
         scrollMap = nil
         try await Task.sleep(for: .milliseconds(350))
         if let next = NSWorkspace.shared.frontmostApplication, next.processIdentifier != front,
-          next != .current, !mayFollow(next)
+          next != .current
         {
-          throw Stop.sensitive
+          guard try await follows(next) else { throw Stop.sensitive }
         }
         front = NSWorkspace.shared.frontmostApplication?.processIdentifier
         stepStarted = .now
@@ -2012,7 +2064,7 @@ extension Operator {
               front = resume.app.processIdentifier
             }
           } else if NSWorkspace.shared.frontmostApplication == .current,
-            let seen = NavigationWindow.inView()
+            let seen = try await NavigationWindow.inViewSettled()
           {
             if await refocus(app: seen.app, window: seen.window) {
               front = seen.app.processIdentifier
@@ -2024,7 +2076,9 @@ extension Operator {
           throw Stop.sensitive
         }
         if let active, active != .current {
-          guard active.processIdentifier == front || mayFollow(active) else { throw Stop.sensitive }
+          if active.processIdentifier != front {
+            guard try await follows(active) else { throw Stop.sensitive }
+          }
           front = active.processIdentifier
         }
         // Looking again won't help when there is nothing to look at. Say so instead.
@@ -2212,7 +2266,7 @@ extension Operator {
         } else {
           targetView = nil
         }
-        if let view = targetView {
+        if let view = targetView, await WindowSide.settle(view.window, of: targetApp) {
           let axTitle = (axValueOf(view.window, kAXTitleAttribute) as? String) ?? ""
           if (try? Sharing.check(targetApp, view)) != nil,
             PrivacyFilter.shouldCaptureForeground(
