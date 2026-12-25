@@ -846,7 +846,7 @@ enum VisionAnchors {
         open = zip(windows, titles).allSatisfy {
           PrivacyFilter.shouldCaptureForeground(
             app: app, window: $0, windowTitle: $1, excludedBundleIDs: excluded, forTask: true,
-            whenSlow: false)
+            strictly: true)
         }
         looked = (windows, titles, open, .now)
       }

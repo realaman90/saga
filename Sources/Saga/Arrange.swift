@@ -304,7 +304,7 @@ extension Operator {
       var chosen = [(app: NSRunningApplication, name: String, window: MovableWindow?)]()
       // First see that everything can be done. Only then something moves.
       for item in items {
-        let (app, name) = try running(item.app, meant: meant?.app)
+        let (app, name) = try await running(item.app, meant: meant?.app)
         let pid = app.processIdentifier
         if found[pid] == nil {
           let list = try await windows(of: app)
@@ -372,7 +372,8 @@ extension Operator {
           && !Desk.isPrivate(window.title, of: app)
           // Some browsers show it only in their toolbar. One that doesn't answer stays where it is.
           && !(browsers.contains(app.bundleIdentifier?.lowercased() ?? "")
-            && PrivacyFilter.isPrivateWindow(window.element, of: app, title: window.title, until: end))
+            && [.hidden, .unsure].contains(
+              PrivacyFilter.side(of: window.element, in: app, title: window.title, until: end)))
         {
           beside[screen(of: window.box).id, default: []].append((window, name))
         }
@@ -440,11 +441,14 @@ extension Operator {
   }
 
   /// An empty name is the app in front, behind Saga when they just clicked on it.
-  private func running(_ name: String, meant: NSRunningApplication?) throws -> (NSRunningApplication, String) {
+  private func running(_ name: String, meant: NSRunningApplication?) async throws
+    -> (NSRunningApplication, String)
+  {
     var matching = Self.named(name)
     if name.isEmpty {
       let front = NSWorkspace.shared.frontmostApplication
-      let app = meant ?? (front == .current ? NavigationWindow.inView()?.app : front)
+      var app = meant ?? front
+      if meant == nil, front == .current { app = try await NavigationWindow.inViewSettled()?.app }
       matching = app.map { [$0] } ?? []
     }
     guard matching.count <= 1 else { throw Stop.appAmbiguous }

@@ -272,8 +272,7 @@ enum Stop: String, Error {
     case .sheet: return translated("I couldn’t verify the new spreadsheet.")
     case .sheetOpen: return translated("The new workbook is saved. Check the spreadsheet app for a prompt.")
     case .sensitive:
-      return translated(
-        "Something private is in front, like a password box, a private window or a password app, so I’m not looking. Ask me again when it’s closed.")
+      return PrivacyFilter.couldNotTell ? PrivacyFilter.notToldYet : PrivacyFilter.privateInFront
     case .unreadable:
       return ReaderPreparation.full
         ? ReaderPreparation.fullMessage
@@ -660,8 +659,11 @@ final class Eyes {
     _ app: NSRunningApplication, view: Viewport, maxDimension: CGFloat = 3400
   ) async throws -> Frame {
     try Task.checkCancellation()
-    try Sharing.check(app, view)
     guard CGPreflightScreenCaptureAccess() else { throw Stop.screen }
+    // The picture is found by its place, so the window has to be where it was.
+    guard await WindowSide.settle(view.window, of: app) else { throw Stop.changed }
+    try Task.checkCancellation()
+    try Sharing.check(app, view)
     let content = try await SCShareableContent.excludingDesktopWindows(
       true, onScreenWindowsOnly: true)
     let owned = content.windows.filter { w in

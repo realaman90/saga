@@ -1206,6 +1206,7 @@
 "Your brain found the buttons itself." = "Votre cerveau a trouvé les boutons lui-même.";
 "Your brain got no pictures." = "Votre cerveau n’a reçu aucune image.";
 "Your brain’s model can’t look at pictures. Pick one that can." = "Le modèle de votre cerveau ne voit pas les images. Choisissez-en un qui les voit.";
+"Your browser hasn’t told me yet if this window is private, so I’m not looking. Ask me again in a moment." = "Votre navigateur ne m’a pas encore dit si cette fenêtre est privée. Je ne regarde donc pas. Redemandez-moi dans un instant.";
 "Your ChatGPT plan" = "Votre forfait ChatGPT";
 "Your ChatGPT plan doesn’t include that model. Pick another one." = "Votre forfait ChatGPT n’inclut pas ce modèle. Choisissez-en un autre.";
 "Your Claude plan" = "Votre forfait Claude";

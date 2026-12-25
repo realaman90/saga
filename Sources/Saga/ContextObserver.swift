@@ -137,7 +137,7 @@ import Foundation
       windowTitle: windowTitle,
       excludedBundleIDs: excludedBundleIDs,
       // Remembering nothing is better than remembering a private window.
-      whenSlow: false
+      strictly: true
     ) else {
       prefetch.updateActiveFocus(nil)
       return

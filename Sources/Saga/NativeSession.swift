@@ -992,6 +992,7 @@ extension Writer {
           } else {
             let view = try Viewport.read(app)
             try Sharing.check(app, view)
+            guard await WindowSide.settle(view.window, of: app) else { throw Stop.focus }
             let axTitle = (axValueOf(view.window, kAXTitleAttribute) as? String) ?? ""
             guard
               PrivacyFilter.shouldCaptureForeground(

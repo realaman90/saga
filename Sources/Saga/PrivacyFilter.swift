@@ -2,6 +2,7 @@ import AppKit
 import ApplicationServices
 import Carbon
 import Foundation
+import os
 
 // Pure and OS-backed privacy gate for passive local context capture and indexing.
 // Fails closed on secure keyboard entry, protected/excluded apps, private windows,
@@ -225,15 +226,18 @@ enum PrivacyFilter {
 
   // Live macOS foreground check combining secure input, protected/excluded
   // bundles, secure text field subrole, and browser private-window detection.
-  // `whenSlow` is the answer for an app that takes too long to show its toolbar.
+  // A browser that takes too long to show its toolbar gets a no. `strictly`: every other app too.
   @MainActor static func shouldCaptureForeground(
     app: NSRunningApplication,
     window: AXUIElement,
     windowTitle: String,
     excludedBundleIDs: [String] = [],
     forTask: Bool = false,
-    whenSlow: Bool = true
+    strictly: Bool = false
   ) -> Bool {
+    var may = false
+    var slow = false
+    defer { if slow || !may { note(untold: slow) } }
     func secureTyping() -> Bool {
       forTask ? Sharing.secureTyping(in: app) : IsSecureEventInputEnabled()
     }
@@ -251,95 +255,52 @@ enum PrivacyFilter {
       return false
     }
 
-    return shouldCapture(
+    let side = side(
+      of: window, in: app, title: windowTitle, strictly: strictly, until: .now + .milliseconds(500))
+    slow = side == .young || side == .unsure && WindowSide.isBrowser(app)
+    // Whoever asks next has the answer.
+    if slow { Task { await WindowSide.settle(window, of: app) } }
+    may = shouldCapture(
       bundleID: bundleID,
       windowTitle: windowTitle,
-      isPrivate: isPrivateWindow(window, of: app, title: windowTitle, whenSlow: !whenSlow),
+      isPrivate: side == .hidden || slow || side == .unsure && strictly,
       secureInput: secureTyping(),
       excludedBundleIDs: excludedBundleIDs,
       forTask: forTask,
       looked: true
     )
+    return may
   }
 
-  /// `whenSlow`: the answer for a browser that is too slow or too crowded to tell.
-  @MainActor static func isPrivateWindow(
-    _ window: AXUIElement, of app: NSRunningApplication, title: String, whenSlow: Bool = true,
-    until end: ContinuousClock.Instant = .now + .milliseconds(500)
-  ) -> Bool {
-    var whenSlow = whenSlow
-    if isPrivateWindowTitle(title) {
-      guard BrowserTarget.everyID.contains(app.bundleIdentifier?.lowercased() ?? "") else { return true }
-      if browserSaysPrivate(title, browser: app.localizedName) == true { return true }
-      // The page is about private browsing. Only a toolbar without the sign makes that harmless.
-      whenSlow = true
-    }
-    return hasPrivateToolbarMarker(in: window, of: app, whenSlow: whenSlow, until: end)
-  }
-
-  // Lightweight, non-throwing AX toolbar scan to catch incognito/private windows
-  // whose window title omits the word "Private" or "Incognito".
-  @MainActor private static func hasPrivateToolbarMarker(
-    in window: AXUIElement, of app: NSRunningApplication, whenSlow: Bool,
+  /// What a browser says about one of its windows, by its name and its toolbar.
+  @MainActor static func side(
+    of window: AXUIElement, in app: NSRunningApplication, title: String, strictly: Bool = true,
     until end: ContinuousClock.Instant
-  ) -> Bool {
-    let pid = app.processIdentifier
-    // Only a browser has private windows, so only there it is worth going through a crowded toolbar.
-    let browser = BrowserTarget.everyID.contains(app.bundleIdentifier?.lowercased() ?? "")
-    AXUIElementSetMessagingTimeout(window, 0.15)
-    var remaining = browser ? 400 : 120
-    var slow = false
-    func ask(_ node: AXUIElement, _ name: String) -> CFTypeRef? {
-      guard whenSlow else { return axValueOf(node, name) }
-      // One question that isn't answered in time settles it.
-      guard !slow else { return nil }
-      AXUIElementSetMessagingTimeout(node, 0.15)
-      var answer: CFTypeRef?
-      slow = AXUIElementCopyAttributeValue(node, name as CFString, &answer) == .cannotComplete
-      return answer
+  ) -> WindowSide {
+    if isPrivateWindowTitle(title) {
+      guard WindowSide.isBrowser(app) else { return .hidden }
+      if browserSaysPrivate(title, browser: app.localizedName) == true {
+        WindowSide.doubt(window, of: app)
+        return .hidden
+      }
+      // The page is about private browsing. Only a toolbar without the sign makes that harmless.
     }
-    func walk(_ node: AXUIElement, depth: Int, inToolbar: Bool) -> Bool {
-      guard depth < (browser ? 22 : 10), remaining > 0, .now < end else {
-        // Stopped before the end of a browser's toolbar: the sign can still be there.
-        if browser && whenSlow { slow = true }
-        return false
-      }
-      remaining -= 1
-      var owner: pid_t = 0
-      guard AXUIElementGetPid(node, &owner) == .success, owner == pid else { return false }
-      guard let role = ask(node, kAXRoleAttribute) as? String else { return false }
-      if role == "AXWebArea" || role == "AXTabGroup" || role == "AXLink"
-        || ask(node, "AXHidden") as? Bool == true
-        || ask(node, "AXVisible") as? Bool == false
-      {
-        return false
-      }
-      if inToolbar {
-        var attrs = [
-          kAXTitleAttribute, kAXDescriptionAttribute, kAXHelpAttribute, kAXPlaceholderValueAttribute,
-        ]
-        if role == kAXStaticTextRole { attrs.append(kAXValueAttribute) }
-        let labels = attrs.compactMap { ask(node, $0) as? String }
-        // A button that opens a private window doesn't make this one private.
-        if labels.contains(where: {
-          BrowsingMode.indicator($0) || isPrivateWindowTitle($0) && !BrowsingMode.privateCommand($0)
-        }) {
-          return true
-        }
-      }
-      guard
-        role == kAXWindowRole || role == kAXGroupRole || role == kAXToolbarRole
-          || role == kAXSplitGroupRole || role == "AXLayoutArea" || role == "AXLayoutItem"
-      else { return false }
-      guard let children = ask(node, kAXChildrenAttribute) as? [AXUIElement] else {
-        return false
-      }
-      let nextToolbar = inToolbar || role == kAXToolbarRole
-      for childNode in children.prefix(browser ? 400 : 32) {
-        if walk(childNode, depth: depth + 1, inToolbar: nextToolbar) { return true }
-      }
-      return false
-    }
-    return walk(window, depth: 0, inToolbar: false) || slow
+    return WindowSide.tell(window, of: app, strictly: strictly, until: end)
   }
+
+  /// The last no to a picture was only because the browser hadn't told yet if its window is private.
+  /// "Something private is in front" would be the wrong thing to say then.
+  static var couldNotTell: Bool {
+    untold.withLock { at in at.map { .now - $0 < .seconds(5) } ?? false }
+  }
+  static var privateInFront: String {
+    translated(
+      "Something private is in front, like a password box, a private window or a password app, so I’m not looking. Ask me again when it’s closed.")
+  }
+  static var notToldYet: String {
+    translated(
+      "Your browser hasn’t told me yet if this window is private, so I’m not looking. Ask me again in a moment.")
+  }
+  private static func note(untold: Bool) { Self.untold.withLock { $0 = untold ? .now : nil } }
+  private static let untold = OSAllocatedUnfairLock<ContinuousClock.Instant?>(initialState: nil)
 }
