@@ -88,7 +88,11 @@ async fn one(
             continue;
         };
         let paged = paged || role == Role::DocumentWeb;
-        let name = part.name().await.unwrap_or_default();
+        // What didn't answer is not the same as what has no name.
+        let name = part.name().await.unwrap_or_else(|_| {
+            look.cut = true;
+            String::new()
+        });
         if paged {
             let words = read(&part).await;
             if matches!(role, Role::Entry | Role::PasswordText) {
@@ -108,8 +112,11 @@ async fn one(
                 _ => "other",
             };
             if !name.is_empty() {
-                let class = part.get_attributes().await.unwrap_or_default().remove("class").unwrap_or_default();
-                look.around.push(Part { kind: what, name, class });
+                let mut more = part.get_attributes().await.unwrap_or_else(|_| {
+                    look.cut = true;
+                    Default::default()
+                });
+                look.around.push(Part { kind: what, name, class: more.remove("class").unwrap_or_default() });
             }
         }
         match part.get_children().await {

@@ -63,7 +63,7 @@ test("the model speaks of Ctrl and Alt, and the app hears the same", async () =>
 
 test("keys that belong to the system are never pressed", async () => {
 	for (const target of [
-		"Ctrl+Q", "Ctrl+Alt+Delete", "Alt+Ctrl+Delete", "Ctrl+Alt+T", "ctrl+alt+t", "Control+Alt+T", "Command+Option+T", "Ctrl+Alt+T ",
+		"Ctrl+Q", "ctrl+q", "Shift+Ctrl+Q", "Ctrl+Shift+Q", "Ctrl+Alt+Delete", "Alt+Ctrl+Delete", "Ctrl+Alt+T", "ctrl+alt+t", "Control+Alt+T", "Command+Option+T", "Ctrl+Alt+T ",
 		"Ctrl+Shift+Escape", "Ctrl+Escape", "Alt+Tab", "Shift+Alt+Tab", "Alt+Space", "Alt+Escape", "Windows+L", "Super+L", "Alt+F4",
 	]) {
 		const task = begin("press the keys that help", windows);
@@ -120,5 +120,27 @@ test("words that only look like keys stay as they are", async () => {
 		const step = await task.feed(answer({ op: "type", target: said }));
 		assert.equal(step.op, "type");
 		assert.equal(step.target, said);
+	}
+});
+
+test("a key name in small letters is still a key of this computer", async () => {
+	for (const target of ["command+f", "ctrl+f"]) {
+		const task = begin("press the keys that help", windows);
+		await task.take();
+		const step = await task.feed(answer({ op: "key", target }));
+		assert.equal(step.op, "key", target);
+		assert.equal(step.target.toLowerCase(), "ctrl+f");
+	}
+});
+
+test("an offered shortcut is pressed, unless it belongs to the system", async () => {
+	for (const [target, effect, allowed] of [["Ctrl+F", "focus", true], ["Ctrl+M", "focus", false], ["Ctrl+Alt+T", "focus", false], ["Shift+Ctrl+Q", "focus", false]]) {
+		const task = begin(`Press ${target}`, linux);
+		await task.take();
+		await task.feed(answer({ op: "inspect", target: "", other: "" }));
+		await task.feed({ turn: 1, result: "observed", controls: [], foreground: "Planner", inputs: [{ op: "shortcut", target, effect }] });
+		const next = await task.feed(answer({ op: "shortcut", target, other: "" }));
+		assert.equal(next.type === "step", allowed, `${target}: ${JSON.stringify(next).slice(0, 300)}`);
+		if (allowed) assert.deepEqual([next.op, next.target], ["shortcut", target]);
 	}
 });

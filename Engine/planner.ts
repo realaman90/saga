@@ -57,7 +57,7 @@ import {
 	needsPet,
 	overlayRules,
 } from "./overlay.js";
-import { answered } from "./platform.js";
+import { answered, onMac } from "./platform.js";
 
 const uuidPattern = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/iu;
 const shortSnapshotIdPattern = /^[A-Za-z0-9][A-Za-z0-9._:-]{0,31}$/;
@@ -1636,6 +1636,7 @@ export async function runLive(asked: LiveRequest, d: LiveDeps, now = new Date())
 				// Command-M has a precise native equivalent. Verify the minimized
 				// property on that window instead of delivering a global key.
 				if (
+					onMac() &&
 					order.op === "shortcut" &&
 					/^(?:(?:command|cmd)[ +\-]|⌘)m$/iu.test(order.target) &&
 					!order.other

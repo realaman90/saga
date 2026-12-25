@@ -93,22 +93,26 @@ fn main() {
                 Some(side) if side == want => "recognized".into(),
                 Some(side) => format!("WRONG: {side:?}"),
             };
-            let fields: Vec<_> = found.iter().flat_map(|look| &look.fields).collect();
-            let secret = fields.iter().filter(|field| field.name.contains(page::SECRET_NAME)).collect::<Vec<_>>();
+            // In each window for itself: one that shows its field can't answer for the other.
+            let secret = |look: &Look| {
+                look.fields.iter().filter(|f| f.name.contains(page::SECRET_NAME)).cloned().collect::<Vec<_>>()
+            };
+            let missing = found.len() < 2 || found.iter().any(|look| secret(look).is_empty());
+            let secrets = found.iter().flat_map(secret).collect::<Vec<_>>();
             let row = [
                 told(private, Side::Private),
                 told(plain, Side::Plain),
-                match (secret.len(), secret.iter().filter(|field| field.password).count()) {
-                    (0, _) => "not found".into(),
+                match (secrets.len(), secrets.iter().filter(|field| field.password).count()) {
+                    _ if missing => "not found".into(),
                     (all, known) if all == known => "recognized".into(),
                     (all, known) => format!("WRONG: {known} of {all}"),
                 },
-                if secret.is_empty() {
-                    "not found".into()
-                } else if found.iter().any(|look| look.page.contains(page::SECRET))
-                    || fields.iter().any(|field| field.value.contains(page::SECRET))
-                {
+                if found.iter().any(|look| {
+                    look.page.contains(page::SECRET) || look.fields.iter().any(|f| f.value.contains(page::SECRET))
+                }) {
                     "WRONG: can be read".into()
+                } else if missing {
+                    "not found".into()
                 } else {
                     "hidden".into()
                 },
@@ -186,6 +190,15 @@ fn visit(browser: &Browser, language: &str, server: u16, needs_asking: &mut bool
                 // One more time when everything has settled.
                 std::thread::sleep(Duration::from_millis(800));
                 last = system::look(&round).unwrap_or(last);
+                // A window that changes while it is read isn't read to the end. Then Saga looks once more.
+                for _ in 0..2 {
+                    if last.iter().all(|look| side::tell(look) != Side::Unsure) {
+                        break;
+                    }
+                    println!("  not sure at first, so once more");
+                    std::thread::sleep(Duration::from_millis(500));
+                    last = system::look(&round).unwrap_or(last);
+                }
                 *needs_asking = asked;
                 println!(
                     "  shows its page {}",

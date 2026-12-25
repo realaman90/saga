@@ -87,16 +87,14 @@ fn every_conversation_goes_the_same_way() {
     let work: Vec<_> = (0..hands)
         .map(|_| {
             let (talks, script, next, different) = (talks.clone(), script.clone(), next.clone(), different.clone());
-            thread::Builder::new()
-                .stack_size(16 << 20)
-                .spawn(move || {
-                    while let Some(talk) = talks.get(next.fetch_add(1, Ordering::Relaxed)) {
-                        if let Some(what) = hold(&script, talk) {
-                            different.lock().unwrap().push(what);
-                        }
+            // As much room as any other thread, so that this would notice if the rules needed more.
+            thread::spawn(move || {
+                while let Some(talk) = talks.get(next.fetch_add(1, Ordering::Relaxed)) {
+                    if let Some(what) = hold(&script, talk) {
+                        different.lock().unwrap().push(what);
                     }
-                })
-                .unwrap()
+                }
+            })
         })
         .collect();
     for hand in work {
@@ -137,6 +135,22 @@ fn a_script_that_never_ends_is_stopped() {
     let engine = Engine::new("var Saga = { start() { while (true) {} }, take: () => 'still here' }").unwrap();
     assert!(engine.start("{}").is_err());
     assert_eq!(engine.take().unwrap().as_deref(), Some("still here"));
+}
+
+#[test]
+fn a_script_that_goes_too_deep_is_stopped() {
+    let engine = Engine::new("var Saga = { start() { const down = n => down(n + 1) + 1; down(0); } }").unwrap();
+    assert!(engine.start("{}").is_err());
+}
+
+/// Four seconds here and four there are eight for one message.
+#[test]
+fn the_parts_of_one_message_share_its_time() {
+    let slow = "const wait = ms => { const end = Date.now() + ms; while (Date.now() < end) {} };
+        var Saga = { start() { Promise.resolve().then(() => wait(3000)); }, take: () => { wait(3000); return 'late'; } }";
+    let engine = Engine::new(slow).unwrap();
+    engine.start("{}").unwrap();
+    assert!(engine.take().is_err());
 }
 
 #[test]

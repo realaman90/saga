@@ -200,8 +200,8 @@ unsafe fn walk(
 pub fn also() -> Vec<(String, Result<String, String>)> {
     vec![
         ("A 4 KB key can be locked away and read again".into(), vault()),
-        ("Saga's own drawing stays out of its pictures".into(), unseen()),
-        ("Saga can type into a field".into(), typing()),
+        ("Saga's own drawing stays out of its pictures".into(), uncovered(unseen)),
+        ("Saga can type into a field".into(), uncovered(typing)),
     ]
 }
 
@@ -250,6 +250,26 @@ fn breathe(time: Duration) {
         }
         std::thread::sleep(Duration::from_millis(10));
     }
+}
+
+/// Windows sometimes has a page of its own over everything, such as the last steps of setting up a
+/// new computer. No program may draw or type there, so nothing can be tried, and that is no answer.
+fn uncovered(test: fn() -> Result<String, String>) -> Result<String, String> {
+    unsafe {
+        let mut class = [0u16; 256];
+        let mut place = RECT::default();
+        let front = GetForegroundWindow();
+        let size = GetClassNameW(front, &mut class).max(0) as usize;
+        let known = GetWindowRect(front, &mut place).is_ok();
+        if known
+            && String::from_utf16_lossy(&class[..size]) == "Windows.UI.Core.CoreWindow"
+            && place.right - place.left >= GetSystemMetrics(SM_CXSCREEN)
+            && place.bottom - place.top >= GetSystemMetrics(SM_CYSCREEN) - 80
+        {
+            return Ok(format!("NOT TRIED: a page of Windows itself, {:?}, covers the screen", title(front)));
+        }
+    }
+    test()
 }
 
 /// Who has this place on the screen, and who is in front.

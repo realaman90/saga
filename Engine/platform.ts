@@ -53,19 +53,19 @@ function tellAround(text: string) {
 const macKeys = (chord: string) =>
 	chord.replace(/\b(?:ctrl|control)(?=\+)/giu, "Command").replace(/\balt(?=\+)/giu, "Option");
 const theirKeys = (chord: string) =>
-	chord.replace(/\bCommand(?=\+)/gu, "Ctrl").replace(/\bOption(?=\+)/gu, "Alt");
+	chord.replace(/\bCommand(?=\+)/giu, "Ctrl").replace(/\bOption(?=\+)/giu, "Alt");
 
 /** "Press Ctrl L" is the same wish as "press Command L" on a Mac. */
 export function saidKeys(text: string) {
 	return onMac() ? text : text.replace(/\b(?:ctrl|control)\b/giu, "command");
 }
 
-/** Keys the system keeps for itself: they change the window in front, lock the screen, or open a terminal. */
+/** Keys that are never Saga's: they quit, change the window in front, lock the screen, or open a terminal. In any order. */
 function reserved(chord: string) {
 	const keys = chord.toLowerCase().split("+").map((key) => key.trim());
 	const key = keys.at(-1) ?? "";
 	const held = (name: string) => keys.slice(0, -1).includes(name);
-	return held("command") && (held("option") || key === "escape") || held("option") && ["tab", "escape", "space"].includes(key);
+	return held("command") && (held("option") || ["q", "escape"].includes(key)) || held("option") && ["tab", "escape", "space"].includes(key);
 }
 
 /** Changes key names only where a step or a receipt says that it is about keys. */
@@ -101,7 +101,7 @@ export function answered<T extends { op: string; target?: string; nextActions?: 
 	for (const step of [ours, ...ours.nextActions ?? []]) {
 		const cannot = here.cannot?.find((what) => what === step.op);
 		if (cannot) throw new Halt("invalid-instruction", `${missing[cannot].why} isn't possible on this computer yet. Do it another way, or say so with stop`);
-		if (step.op === "key" && reserved(step.target ?? ""))
+		if ((step.op === "key" || step.op === "shortcut") && reserved(step.target ?? ""))
 			throw new Halt("invalid-instruction", `"${theirKeys(step.target ?? "")}" belongs to the system. Do it another way, or say so with stop`);
 	}
 	return ours;

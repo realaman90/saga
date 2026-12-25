@@ -48,15 +48,21 @@ pub fn tell(look: &Look) -> Side {
 
     let marked = look.marks.iter().any(|mark| mark.ends_with(";PrivateBrowsingAUMID"))
         || look.around.iter().any(|part| class(&part, "private-browsing-indicator-button"));
-    let named = [Some(look.title.as_str()), Some(look.name.as_str()), root].into_iter().flatten().any(|name| {
+    let names = || [Some(look.title.as_str()), Some(look.name.as_str()), root].into_iter().flatten();
+    let named = names().any(|name| {
         let end = bracket(name);
         // The page chooses the first part, so only what comes after the last dash is the browser's.
         let dash = [" - ", " – ", " — "].iter().filter_map(|dash| name.rfind(dash)).max();
         let tail = dash.and_then(|at| name.get(at..));
         end.as_ref().is_some_and(|word| says(word) || badge.as_ref() == Some(word))
             || tail.is_some_and(|tail| says(&tail.to_lowercase()))
-            || name.contains("[InPrivate]")
+            || [" - ", " – ", " — "]
+                .iter()
+                .any(|dash| name.split(dash).skip(1).any(|part| part.starts_with("[InPrivate]")))
     });
+    // It ends as a private window of Chrome does, in a language Saga doesn't know, and the button
+    // that would settle it is missing. Or the window has no name at all.
+    let open = badge.is_none() && (names().any(|name| bracket(name).is_some()) || root.is_some_and(str::is_empty));
     let labelled = badge.as_deref().is_some_and(says)
         || look
             .around
@@ -65,7 +71,7 @@ pub fn tell(look: &Look) -> Side {
 
     if marked || named || labelled {
         Side::Private
-    } else if look.cut || look.around.iter().filter(|part| part.kind == "button").count() < 4 {
+    } else if look.cut || open || look.around.iter().filter(|part| part.kind == "button").count() < 4 {
         Side::Unsure
     } else {
         Side::Plain
@@ -115,6 +121,19 @@ mod tests {
     fn a_language_saga_does_not_know() {
         assert_eq!(tell(&chrome("ニュース - Google Chrome (シークレット)", "シークレット")), Side::Private);
         assert_eq!(tell(&chrome("Новости - Google Chrome (Инкогнито)", "Инкогнито")), Side::Private);
+    }
+
+    #[test]
+    fn a_missing_button_is_not_an_answer() {
+        let root = "ニュース - Google Chrome (シークレット)";
+        assert_eq!(tell(&window("ニュース - Google Chrome", &[], &[("other", root, "BrowserRootView")])), Side::Unsure);
+        assert_eq!(tell(&window("News", &[], &[("other", "", "BrowserRootView")])), Side::Unsure);
+    }
+
+    #[test]
+    fn a_page_can_not_call_itself_private() {
+        assert_eq!(tell(&chrome("How [InPrivate] works - Google Chrome", "You")), Side::Plain);
+        assert_eq!(tell(&chrome("Incognito, explained (Incognito) - Google Chrome", "You")), Side::Plain);
     }
 
     #[test]

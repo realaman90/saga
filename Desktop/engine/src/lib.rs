@@ -15,7 +15,9 @@ use rquickjs::{CatchResultExt, Context, Function, Object, Runtime};
 /// How long the rules may think about one message.
 const PATIENCE: Duration = Duration::from_secs(5);
 const MEMORY: usize = 256 << 20;
-const STACK: usize = 4 << 20;
+/// Well inside the 2 MB that a thread of Rust has. Windows gives a program's first thread only 1 MB,
+/// so the rules don't belong there.
+const STACK: usize = 1 << 20;
 
 /// The rules refused, or the script broke. Either way nothing may be done.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -63,8 +65,10 @@ impl Engine {
 
     /// What the rules want next: a question for the model, a step for the app, or the end.
     pub fn take(&self) -> Result<Option<String>, Refused> {
-        self.settle()?;
-        Ok(self.call("take", &[])?.filter(|message| !message.is_empty()))
+        self.timed(|| {
+            self.settle()?;
+            Ok(self.call("take", &[])?.filter(|message| !message.is_empty()))
+        })
     }
 
     /// The answer to what was taken last.
@@ -104,10 +108,18 @@ impl Engine {
     }
 
     fn timed<T>(&self, work: impl FnOnce() -> Result<T, Refused>) -> Result<T, Refused> {
+        // Already on the clock: the parts of one message share its time.
+        if self.until.load(Ordering::Relaxed) != 0 {
+            return work();
+        }
         let end = (self.born.elapsed() + PATIENCE).as_millis() as u64;
         self.until.store(end, Ordering::Relaxed);
         let done = work();
         self.until.store(0, Ordering::Relaxed);
+        // The clock is only looked at between steps of the script, and one step can be long.
+        if self.born.elapsed().as_millis() as u64 > end {
+            return Err(Refused("the rules took too long".into()));
+        }
         done
     }
 }
