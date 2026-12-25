@@ -8,7 +8,7 @@ use atspi::proxy::proxy_ext::ProxyExt;
 use atspi::{Interface, Role};
 use futures_lite::future::{block_on, or};
 
-use crate::{Field, Look};
+use crate::{Field, Look, Part};
 
 /// Browsers only build this list when somebody has said that it is wanted.
 pub fn prepare() {
@@ -108,7 +108,8 @@ async fn one(
                 _ => "other",
             };
             if !name.is_empty() {
-                look.around.push(format!("{what}: {name} [{role:?} {}]", attributes(&part).await));
+                let class = part.get_attributes().await.unwrap_or_default().remove("class").unwrap_or_default();
+                look.around.push(Part { kind: what, name, class });
             }
         }
         match part.get_children().await {

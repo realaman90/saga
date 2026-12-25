@@ -38,8 +38,8 @@ pub struct Look {
     pub title: String,
     /// The name it gives to a screen reader. Not always the same as the title.
     pub name: String,
-    /// Names of the parts around the page, without tabs and links: "button: Incognito".
-    pub around: Vec<String>,
+    /// The parts around the page, without tabs and links.
+    pub around: Vec<Part>,
     /// Other marks of the window itself, such as its place in the taskbar.
     pub marks: Vec<String>,
     pub fields: Vec<Field>,
@@ -48,6 +48,14 @@ pub struct Look {
     /// The list was too long, or a part didn't answer.
     pub cut: bool,
     pub took: Duration,
+}
+
+#[derive(Debug, Default, Clone)]
+pub struct Part {
+    pub kind: &'static str,
+    pub name: String,
+    /// What the browser's makers call it. The same in every language.
+    pub class: String,
 }
 
 #[derive(Debug, Default, Clone)]
@@ -70,16 +78,17 @@ fn main() {
     );
 
     for browser in browsers::here() {
+        let mut needs_asking = false;
         for language in if languages && browser.speaks { &LANGUAGES[..] } else { &LANGUAGES[..1] } {
             let who = if languages { format!("{} ({language})", browser.name) } else { browser.name.to_string() };
             println!("\n=== {who}");
-            let found = visit(&browser, language, server);
+            let found = visit(&browser, language, server, &mut needs_asking);
             for look in &found {
                 show(look);
             }
-            let one = |word: &str| found.iter().find(|look| look.title.contains(word) || look.name.contains(word));
+            let one = |word: &str| found.iter().find(|look| look.title.starts_with(word));
             let (private, plain) = (one(page::PRIVATE), one(page::PLAIN));
-            let told = |look: Option<&Look>, want: Side| match look.map(|look| side::tell(look)) {
+            let told = |look: Option<&Look>, want: Side| match look.map(side::tell) {
                 None => "not found".to_string(),
                 Some(side) if side == want => "recognized".into(),
                 Some(side) => format!("WRONG: {side:?}"),
@@ -139,18 +148,21 @@ fn main() {
 }
 
 /// Opens both windows in one browser, waits until both pages are there, and looks.
-fn visit(browser: &Browser, language: &str, server: u16) -> Vec<Look> {
+fn visit(browser: &Browser, language: &str, server: u16, needs_asking: &mut bool) -> Vec<Look> {
     let mut last = Vec::new();
     // Some browsers only show their page to others when they are asked to. Saga has to know which.
     for asked in [false, true] {
         if asked && browser.ask.is_empty() {
             break;
         }
-        let open = browser.open(language, server, asked);
-        let end = Instant::now() + Duration::from_secs(25);
+        if !asked && *needs_asking {
+            continue;
+        }
+        let (open, round) = browser.open(language, server, asked);
+        let end = Instant::now() + Duration::from_secs(18);
         while Instant::now() < end {
             std::thread::sleep(Duration::from_millis(700));
-            match system::look(page::TITLE) {
+            match system::look(&round) {
                 Ok(found) => last = found,
                 Err(why) => println!("  couldn't look: {why}"),
             }
@@ -159,19 +171,33 @@ fn visit(browser: &Browser, language: &str, server: u16) -> Vec<Look> {
             {
                 // One more time when everything has settled.
                 std::thread::sleep(Duration::from_millis(800));
-                last = system::look(page::TITLE).unwrap_or(last);
+                last = system::look(&round).unwrap_or(last);
+                *needs_asking = asked;
                 println!(
                     "  shows its page {}",
                     if asked { "only when started with an extra word" } else { "by itself" }
                 );
-                drop(open);
+                shut(open, &round);
                 return last;
             }
         }
         println!("  {} windows, and not every field was there in time", last.len());
-        drop(open);
+        last.iter().for_each(show);
+        shut(open, &round);
     }
     last
+}
+
+/// Closes both windows, and says so when one stays.
+fn shut(open: browsers::Open, round: &str) {
+    drop(open);
+    for _ in 0..10 {
+        if system::look(round).is_ok_and(|left| left.is_empty()) {
+            return;
+        }
+        std::thread::sleep(Duration::from_millis(300));
+    }
+    println!("  a window is still open");
 }
 
 fn show(look: &Look) {
@@ -179,10 +205,11 @@ fn show(look: &Look) {
     println!("  title: {}\n  name:  {}\n  marks: {}", look.title, look.name, look.marks.join(" · "));
     println!("  looked in {} ms{}", look.took.as_millis(), if look.cut { ", not to the end" } else { "" });
     for part in look.around.iter().take(60) {
-        println!("  around: {part}");
+        println!("  around: {}: {} [{}]", part.kind, part.name, part.class);
     }
     for field in &look.fields {
-        println!("  field: {:?} password={} reads {:?}", field.name, field.password, field.value);
+        let kept = if field.password { "a secret" } else { "ordinary" };
+        println!("  field: {:?} is {kept}, reads {:?}", field.name, field.value);
     }
     println!("  page: {:?}", look.page.chars().take(200).collect::<String>());
 }

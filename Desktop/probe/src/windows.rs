@@ -14,7 +14,7 @@ use windows::Win32::UI::Shell::PropertiesSystem::*;
 use windows::Win32::UI::WindowsAndMessaging::*;
 use windows::core::{BOOL, BSTR, Interface, PCWSTR, w};
 
-use crate::{Field, Look};
+use crate::{Field, Look, Part};
 
 pub fn prepare() {
     unsafe {
@@ -92,10 +92,10 @@ fn one(all: &IUIAutomation, window: HWND, title: String) -> windows::core::Resul
         let mut class = [0u16; 256];
         let size = GetClassNameW(window, &mut class);
         look.marks.push(format!("class {}", String::from_utf16_lossy(&class[..size.max(0) as usize])));
-        if let Ok(store) = SHGetPropertyStoreForWindow::<IPropertyStore>(window) {
-            if let Ok(value) = store.GetValue(&PKEY_AppUserModel_ID) {
-                look.marks.push(format!("taskbar {value}"));
-            }
+        if let Ok(store) = SHGetPropertyStoreForWindow::<IPropertyStore>(window)
+            && let Ok(value) = store.GetValue(&PKEY_AppUserModel_ID)
+        {
+            look.marks.push(format!("taskbar {value}"));
         }
         let mut hidden = 0;
         if GetWindowDisplayAffinity(window, &mut hidden).is_ok() {
@@ -118,7 +118,7 @@ fn one(all: &IUIAutomation, window: HWND, title: String) -> windows::core::Resul
             }
             let name = text(&part.CurrentName()?);
             if !name.is_empty() && what != "window" && what != "link" {
-                look.around.push(format!("{what}: {name} [{}]", text(&part.CurrentClassName()?)));
+                look.around.push(Part { kind: what, name, class: text(&part.CurrentClassName()?) });
             }
             Ok(true)
         });
@@ -306,8 +306,14 @@ fn unseen() -> Result<String, String> {
         .map_err(plain)?;
         SetLayeredWindowAttributes(window, COLORREF(0), 255, LWA_ALPHA).map_err(plain)?;
         let _ = ShowWindow(window, SW_SHOWNOACTIVATE);
-        breathe(Duration::from_millis(700));
-        let seen = dot(300, 300)?;
+        let mut seen = 0;
+        for _ in 0..12 {
+            breathe(Duration::from_millis(400));
+            seen = dot(300, 300)?;
+            if seen == PINK {
+                break;
+            }
+        }
         let hides = SetWindowDisplayAffinity(window, WDA_EXCLUDEFROMCAPTURE);
         breathe(Duration::from_millis(700));
         let hidden = dot(300, 300)?;
@@ -315,7 +321,11 @@ fn unseen() -> Result<String, String> {
         hides.map_err(plain)?;
         match (seen == PINK, hidden == PINK) {
             (true, false) => Ok("yes".into()),
-            (false, _) => Err(format!("the drawing wasn't there to begin with ({seen:06x})")),
+            (false, _) => Err(format!(
+                "the drawing wasn't there to begin with ({seen:06x}, screen {}×{})",
+                GetSystemMetrics(SM_CXSCREEN),
+                GetSystemMetrics(SM_CYSCREEN)
+            )),
             (_, true) => Err("the drawing is still in the picture".into()),
         }
     }
@@ -340,10 +350,21 @@ fn typing() -> Result<String, String> {
             None,
         )
         .map_err(plain)?;
-        let _ = SetForegroundWindow(window);
-        let _ = SetFocus(Some(window));
         breathe(Duration::from_millis(400));
+        // Windows lets nobody push a window to the front. A click brings it there, as a hand would.
+        let mut place = RECT::default();
+        GetWindowRect(window, &mut place).map_err(plain)?;
+        let mut before = POINT::default();
+        let _ = GetCursorPos(&mut before);
+        let _ = SetCursorPos((place.left + place.right) / 2, (place.top + place.bottom) / 2 + 10);
+        let click = [MOUSEEVENTF_LEFTDOWN, MOUSEEVENTF_LEFTUP].map(|flags| INPUT {
+            r#type: INPUT_MOUSE,
+            Anonymous: INPUT_0 { mi: MOUSEINPUT { dwFlags: flags, ..Default::default() } },
+        });
+        SendInput(&click, size_of::<INPUT>() as i32);
+        breathe(Duration::from_millis(500));
         let front = GetForegroundWindow() == window;
+        let _ = SetCursorPos(before.x, before.y);
         let keys: Vec<INPUT> = WORDS
             .encode_utf16()
             .flat_map(|unit| {

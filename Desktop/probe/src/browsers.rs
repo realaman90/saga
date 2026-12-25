@@ -78,7 +78,7 @@ pub struct Open {
 
 impl Browser {
     /// An ordinary window first, and then a private one out of the same browser, as a person would.
-    pub fn open(&self, language: &str, server: u16, asked: bool) -> Open {
+    pub fn open(&self, language: &str, server: u16, asked: bool) -> (Open, String) {
         static COUNT: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
         let count = COUNT.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
         let profile = std::env::temp_dir().join(format!("saga-probe-{}-{count}", std::process::id()));
@@ -100,8 +100,12 @@ impl Browser {
         }
         let start = |private: bool| {
             let mut run = Command::new(&self.program);
-            let page = format!("http://127.0.0.1:{server}/{}", if private { "two" } else { "one" });
+            let page = format!("http://127.0.0.1:{server}/{}/{count}", if private { "two" } else { "one" });
             if self.kind == Kind::Firefox {
+                // On Windows the program that is started leaves at once, and the browser stays.
+                if cfg!(windows) {
+                    run.arg("-wait-for-browser");
+                }
                 run.arg("-profile")
                     .arg(&profile)
                     .arg(if private { "-private-window" } else { "-new-window" })
@@ -126,7 +130,7 @@ impl Browser {
         let first = start(false);
         std::thread::sleep(Duration::from_secs(4));
         let second = start(true);
-        Open { first, second: Some(second), profile }
+        (Open { first, second: Some(second), profile }, crate::page::round_name(&count.to_string()))
     }
 }
 
