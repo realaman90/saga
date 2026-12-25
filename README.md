@@ -77,18 +77,22 @@ Your Mac writes down what you say, unless you choose a company for that too.
 ## How it works
 
 ```mermaid
-%%{init: {"flowchart": {"nodeSpacing": 24, "rankSpacing": 26, "padding": 10}}}%%
-flowchart LR
-  ask(["You ask"]) --> look["Saga looks at<br>your screen"]
-  look --> ai["Your AI<br>suggests a step"]
-  ai --> engine{"Is this step<br>allowed?"}
-  engine -- "yes" --> act["Saga clicks<br>or types"]
+%%{init: {"flowchart": {"nodeSpacing": 40, "rankSpacing": 28, "padding": 10}}}%%
+flowchart TB
+  ask(["You ask"]) --> look["Saga looks at your screen"]
+  look --> quick["A quick helper<br>finds the right button"]
+  quick -- "not sure" --> ai["Your AI<br>suggests a step"]
+  quick -- "sure" --> engine{"Is this step<br>allowed?"}
+  ai --> engine
   engine -- "sends, pays<br>or deletes" --> you["Saga asks<br>you first"]
+  engine -- "yes" --> act["Saga clicks<br>or types"]
   you -- "you say yes" --> act
   act -- "did it work?" --> look
 ```
 
-The AI only suggests. A small engine on your Mac decides whether a step is allowed, and it can’t reach the internet or your files by itself. After each step Saga looks again before it says that something worked.
+The quick helper is a second, faster model, and it’s optional. You choose it under **Quick decisions** in the settings. Without one, your AI finds the button itself.
+
+Both only suggest. A small engine on your Mac decides whether a step is allowed, and it can’t reach the internet or your files by itself. After each step Saga looks again before it says that something worked.
 
 | Folder | What’s in it |
 |---|---|
