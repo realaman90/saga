@@ -17,3 +17,5 @@ dist/
 *.zip
 .npmrc
 *.xcresult
+
+Desktop/target/

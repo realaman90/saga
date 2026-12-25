@@ -1,0 +1,97 @@
+# Windows and Linux. The engine must do there what it does on a Mac, and Saga must recognize a
+# private window and a password field in the browsers people use there.
+name: Windows and Linux
+on:
+  push:
+    branches: [main, "desktop/**"]
+    paths: [Desktop/**, Engine/**, Tests/**, Scripts/**, .github/workflows/desktop.yml]
+  pull_request:
+    paths: [Desktop/**, Engine/**, .github/workflows/desktop.yml]
+  workflow_dispatch:
+permissions: { contents: read }
+concurrency: { group: "desktop-${{ github.ref }}", cancel-in-progress: true }
+jobs:
+  talks:
+    name: Write down the engine's conversations
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm }
+      - run: npm ci --ignore-scripts --no-audit --no-fund
+      - run: npm run engine
+      - run: npm run talks
+      - uses: actions/upload-artifact@v4
+        with:
+          name: talks
+          path: |
+            .build/policy.js
+            .build/talks
+          include-hidden-files: true
+          retention-days: 1
+  engine:
+    name: Engine on ${{ matrix.on }}
+    needs: talks
+    strategy:
+      fail-fast: false
+      matrix: { on: [windows-2025, windows-11-arm, ubuntu-24.04, ubuntu-24.04-arm] }
+    runs-on: ${{ matrix.on }}
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with: { name: talks, path: .build }
+      - run: cargo test --release -p saga-engine -- --nocapture
+        working-directory: Desktop
+  browsers:
+    name: Browsers on ${{ matrix.on }}
+    strategy:
+      fail-fast: false
+      matrix: { on: [windows-2025, windows-11-arm, ubuntu-24.04, ubuntu-24.04-arm] }
+    runs-on: ${{ matrix.on }}
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - if: runner.os == 'Linux'
+        run: sudo apt-get update -q && sudo apt-get install -qy xvfb openbox at-spi2-core dbus-x11 fonts-noto-core
+      - run: cargo build -p saga-probe
+        working-directory: Desktop
+      - if: runner.os == 'Windows'
+        run: target\debug\saga-probe.exe
+        working-directory: Desktop
+      - if: runner.os == 'Linux'
+        run: dbus-run-session -- xvfb-run -a -s "-screen 0 1280x900x24" sh -c 'openbox & sleep 1; target/debug/saga-probe'
+        working-directory: Desktop
+      # What a private window is called in each language. Collected, and not a reason to fail.
+      - if: always() && runner.os == 'Windows'
+        continue-on-error: true
+        run: target\debug\saga-probe.exe languages
+        working-directory: Desktop
+      - if: always() && runner.os == 'Linux'
+        continue-on-error: true
+        run: dbus-run-session -- xvfb-run -a -s "-screen 0 1280x900x24" sh -c 'openbox & sleep 1; target/debug/saga-probe languages'
+        working-directory: Desktop
+  layers:
+    name: Drawing on top in ${{ matrix.desktop }}
+    strategy:
+      fail-fast: false
+      matrix: { desktop: [GNOME, KDE] }
+    runs-on: ubuntu-26.04
+    timeout-minutes: 15
+    steps:
+      - run: sudo apt-get update -q && sudo apt-get install -qy --no-install-recommends wayland-utils dbus ${{ matrix.desktop == 'GNOME' && 'mutter gnome-shell' || 'kwin-wayland' }}
+      - name: Start the desktop without a screen, and ask what it offers
+        run: |
+          export XDG_RUNTIME_DIR=$(mktemp -d) && chmod 700 "$XDG_RUNTIME_DIR"
+          if [ "${{ matrix.desktop }}" = GNOME ]; then
+            start="mutter --headless --wayland --virtual-monitor 1280x720 --wayland-display saga-test"
+          else
+            start="kwin_wayland --virtual --width 1280 --height 720 --socket saga-test"
+          fi
+          timeout 60 dbus-run-session -- $start > desktop.log 2>&1 &
+          for _ in $(seq 30); do [ -S "$XDG_RUNTIME_DIR/saga-test" ] && break; sleep 1; done
+          WAYLAND_DISPLAY=saga-test wayland-info > offers.txt || { tail -30 desktop.log; exit 1; }
+          grep -oE "interface: '[a-z0-9_]+'" offers.txt | sort -u
+          if grep -q zwlr_layer_shell_v1 offers.txt; then word="yes"; else word="no"; fi
+          echo "| ${{ matrix.desktop }} lets an app draw on top of everything | $word |" | tee -a "$GITHUB_STEP_SUMMARY"

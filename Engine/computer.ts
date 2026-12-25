@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { saidKeys } from "./platform.js";
 import { Halt, risky, safe } from "./safety.js";
 
 // The model supplies one operation, never a sequence of events. An offer
@@ -317,7 +318,7 @@ export function checkInputFocus(text: string, app: string) {
 }
 
 function checkShortcut(text: string, target: string, effect: string) {
-	const words = text
+	const words = saidKeys(text)
 		.toLowerCase()
 		.replace(/⌘/gu, " command ")
 		.replace(/⇧/gu, " shift ")

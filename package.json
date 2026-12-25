@@ -7,6 +7,8 @@
   "scripts": {
     "check": "tsc --noEmit",
     "engine": "node Scripts/engine.mjs",
+    "talks": "node Scripts/record-talks.mjs",
+    "same": "node Scripts/same-engine.mjs",
     "test": "npm run check && npm run engine && node --test Tests/*.test.mjs && bash Scripts/check-mac.sh",
     "build": "npm run check && npm run engine && bash Scripts/build-mac.sh"
   },

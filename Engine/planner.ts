@@ -594,7 +594,7 @@ function decodeInstruction(output: string): Instruction {
 export type LiveDeps = {
 	decision: boolean;
 	windowGuidance?: boolean;
-	plan(frame: SagaFrame, menu?: WindowCommands, selection?: ZoomSelection | "zoomed" | "button"): Promise<{ output: string; fast: boolean }>;
+	plan(frame: SagaFrame, menu?: WindowCommands, selection?: ZoomSelection | "zoomed" | "button"): Promise<{ output: string; fast: boolean; refused?: string }>;
 	step: (order: {
 		op: string;
 		target: string;
@@ -628,14 +628,13 @@ function norm(s: string) {
 function literal(text: string, s: string) {
 	return !!norm(s) && ` ${norm(text)} `.includes(` ${norm(s)} `);
 }
+const months = ["January", "February", "March", "April", "May", "June", "July", "August", "September",
+	"October", "November", "December"];
 function day(now: Date, offset = 0) {
 	const date = new Date(now);
 	date.setDate(now.getDate() + offset);
-	return date.toLocaleDateString("en-GB", {
-		day: "numeric",
-		month: "long",
-		year: "numeric",
-	});
+	// Written out here, because the small engine on Windows and Linux knows no languages.
+	return `${date.getDate()} ${months[date.getMonth()]} ${date.getFullYear()}`;
 }
 const blocked =
 	/[@:/\\]|(?:\d[ -]?){8}|\b(?:my|our|mine|private|internal|account|inbox|email|address|phone|card|pin|token|key|auth|otp|confidential|bank|clipboard|screen|document|file|messages?|contacts?)\b/iu;
@@ -1384,7 +1383,7 @@ export async function runLive(asked: LiveRequest, d: LiveDeps, now = new Date())
 		const ending = !direct && !queuedNext && calm && planEnds && settled(r.text, last, view, progress, presses);
 		const local = direct ?? queuedNext ?? (ending ? { op: "done" } : undefined);
 		if (!local) planEnds = false;
-		const proposed = local
+		const proposed: { output: string; fast: boolean; refused?: string } = local
 			? { output: JSON.stringify(local), fast: false }
 			: await d.plan(checked);
 		// Saga used to refuse this wording, so it never gets to type without a
@@ -1410,6 +1409,7 @@ export async function runLive(asked: LiveRequest, d: LiveDeps, now = new Date())
 		let fulfillsClick = false;
 		let earlyReturn: { type: "complete" } | { type: "display"; text: string; surface: string; limited?: string; show?: string } | { type: "result"; status: string; suggestion?: string } | { type: "memory"; status: string; topic?: string; value?: string; kind?: string } | undefined;
 		try {
+			if (proposed.refused) throw new Halt("invalid-instruction", proposed.refused);
 			order = decodeInstruction(proposed.output);
 			if (r.memoryWrite) {
 				if (turn !== 1 || proposed.fast || order.finding || order.remaining || order.next.length || order.color || order.browser)

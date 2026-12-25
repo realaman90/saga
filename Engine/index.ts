@@ -15,6 +15,7 @@ import { workbook } from "./workbook.js";
 import { menuRules } from "./browsing.js";
 import { choiceRules } from "./buttons.js";
 import { parseOverlaySceneJSON, mergeOverlayUpdate } from "./overlay.js";
+import { answered, inward, outward, Platform, runsOn } from "./platform.js";
 
 export { workbook, parseOverlaySceneJSON, mergeOverlayUpdate };
 
@@ -55,7 +56,7 @@ let expecting: ((value: unknown) => void) | undefined;
 let started = false;
 function ask(message: Event) {
 	if (outgoing || expecting) throw new Halt("blocked");
-	outgoing = message;
+	outgoing = outward(message);
 	return new Promise<unknown>((resolve) => {
 		expecting = resolve;
 	});
@@ -65,24 +66,26 @@ function planned(value: unknown) {
 	if (value && typeof value === "object" && !Array.isArray(value)) {
 		const record = value as Record<string, unknown>;
 		if (record.fast === true && typeof record.output === "string" && record.output.length <= 65536) {
-			return { output: record.output.trim(), fast: true };
+			return { ...answered(record.output.trim()), fast: true };
 		}
 	}
 	if (typeof value !== "string" || value.length > 65536) throw new Halt("invalid-instruction", "output must be a JSON string");
 	const output = value.trim().replace(/^```(?:json)?\s*([\s\S]*?)\s*```$/i, "$1");
-	return { output, fast: false };
+	return { ...answered(output), fast: false };
 }
 
 export function start(json: string) {
 	if (started) throw new Error("duplicate start");
 	started = true;
-	const { quick, guidance, ...raw } = JSON.parse(json);
+	const { quick, guidance, platform, ...raw } = JSON.parse(json);
+	const system = Platform.optional().safeParse(platform);
 	const parsed = LiveRequest.safeParse(raw);
-	if (!parsed.success) {
+	if (!parsed.success || !system.success) {
 		outgoing = { type: "result", status: "unsafe-request" };
 		return;
 	}
 	const request = parsed.data;
+	if (system.data) runsOn(system.data);
 	const guided = quick === true && guidance === true;
 	void runLive(request, {
 		decision: quick === true,
@@ -206,7 +209,7 @@ export function supply(json: string) {
 	const next = expecting;
 	if (!next || outgoing) throw new Error("unexpected receipt");
 	expecting = undefined;
-	next(JSON.parse(json));
+	next(inward(JSON.parse(json)));
 }
 export function permitted(text: string) {
 	return safe(text);
