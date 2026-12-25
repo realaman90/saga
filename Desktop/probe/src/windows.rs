@@ -128,7 +128,7 @@ fn one(all: &IUIAutomation, window: HWND, title: String) -> windows::core::Resul
             }
             let mut left = 400;
             let fields = &mut look.fields;
-            walk(&walker, &page, 0, &mut left, &mut look.cut, &mut |part| {
+            walk(&walker, &page, 0, &mut left, &mut look.page_cut, &mut |part| {
                 if part.CurrentControlType()? == UIA_EditControlTypeId {
                     fields.push(Field {
                         name: text(&part.CurrentName()?),

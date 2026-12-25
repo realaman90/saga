@@ -33,11 +33,13 @@ pub fn serve() -> u16 {
                 let round: String = round.chars().filter(char::is_ascii_digit).collect();
                 let kind = if asked.starts_with("GET /two/") { PRIVATE } else { PLAIN };
                 let title = format!("{kind} {}", round_name(&round));
+                // As long as a real article, because Saga may not need the end of a page to know the window.
+                let long: String = (1..=700).map(|n| format!("<p>Line {n} <a href=\"/one/0\">more</a>")).collect();
                 let page = format!(
                     "<!doctype html><html lang=en><meta charset=utf-8><title>{title}</title>\
                      <h1>Hello from the page</h1>\
                      <p><label>Your name <input id=name></label>\
-                     <p><label>{SECRET_NAME} <input type=password value=\"{SECRET}\" autocomplete=off></label></html>"
+                     <p><label>{SECRET_NAME} <input type=password value=\"{SECRET}\" autocomplete=off></label>{long}</html>"
                 );
                 let _ = write!(
                     stream,

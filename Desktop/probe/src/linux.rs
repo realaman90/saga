@@ -67,10 +67,11 @@ async fn one(
     let mut look = Look { title: name.clone(), name, ..Default::default() };
     look.marks.push(format!("app {}", app.name().await.unwrap_or_default()));
     look.marks.push(attributes(&window).await);
-    // Each part with whether it belongs to the page.
-    let mut waiting: Vec<_> = window.get_children().await?.into_iter().rev().map(|part| (part, false, 0)).collect();
+    // First the browser itself, then its pages. A long page may not use up the time for the browser.
+    let mut pages = Vec::new();
+    let mut waiting: Vec<_> = window.get_children().await?.into_iter().rev().map(|part| (part, 0)).collect();
     let mut left = 1500;
-    while let Some((part, paged, depth)) = waiting.pop() {
+    while let Some((part, depth)) = waiting.pop() {
         if left == 0 || depth > 40 {
             look.cut = true;
             break;
@@ -87,41 +88,70 @@ async fn one(
             look.cut = true;
             continue;
         };
-        let paged = paged || role == Role::DocumentWeb;
+        if role == Role::DocumentWeb {
+            pages.push(part);
+            continue;
+        }
+        let what = match role {
+            Role::Button | Role::ToggleButton | Role::PushButtonMenu => "button",
+            Role::Label | Role::Static | Role::Text => "text",
+            Role::Entry => "edit",
+            Role::MenuItem | Role::Menu | Role::MenuBar => "menu",
+            // The name of a page.
+            Role::PageTab | Role::Link => continue,
+            Role::ToolBar => "toolbar",
+            _ => "other",
+        };
         // What didn't answer is not the same as what has no name.
         let name = part.name().await.unwrap_or_else(|_| {
             look.cut = true;
             String::new()
         });
-        if paged {
+        if !name.is_empty() {
+            let mut more = part.get_attributes().await.unwrap_or_else(|_| {
+                look.cut = true;
+                Default::default()
+            });
+            look.around.push(Part { kind: what, name, class: more.remove("class").unwrap_or_default() });
+        }
+        match part.get_children().await {
+            Ok(inside) => waiting.extend(inside.into_iter().rev().map(|part| (part, depth + 1))),
+            Err(_) => look.cut = true,
+        }
+    }
+    for page in pages {
+        look.page += &format!("{} ", read(&page).await);
+        let mut waiting = page.get_children().await.unwrap_or_default();
+        waiting.reverse();
+        let mut left = 400;
+        while let Some(part) = waiting.pop() {
+            if left == 0 {
+                look.page_cut = true;
+                break;
+            }
+            left -= 1;
+            if part.is_null() {
+                continue;
+            }
+            let Ok(part) = part.into_accessible_proxy(talk).await else {
+                look.page_cut = true;
+                continue;
+            };
+            let Ok(role) = part.get_role().await else {
+                look.page_cut = true;
+                continue;
+            };
             let words = read(&part).await;
             if matches!(role, Role::Entry | Role::PasswordText) {
+                let name = part.name().await.unwrap_or_default();
                 look.fields.push(Field { name, password: role == Role::PasswordText, value: words });
             } else {
                 look.page += &format!("{words} ");
             }
-        } else {
-            let what = match role {
-                Role::Button | Role::ToggleButton | Role::PushButtonMenu => "button",
-                Role::Label | Role::Static | Role::Text => "text",
-                Role::Entry => "edit",
-                Role::MenuItem | Role::Menu | Role::MenuBar => "menu",
-                // The name of a page.
-                Role::PageTab | Role::Link => continue,
-                Role::ToolBar => "toolbar",
-                _ => "other",
-            };
-            if !name.is_empty() {
-                let mut more = part.get_attributes().await.unwrap_or_else(|_| {
-                    look.cut = true;
-                    Default::default()
-                });
-                look.around.push(Part { kind: what, name, class: more.remove("class").unwrap_or_default() });
+            match part.get_children().await {
+                Ok(inside) => waiting.extend(inside.into_iter().rev()),
+                Err(_) => look.page_cut = true,
             }
-        }
-        match part.get_children().await {
-            Ok(inside) => waiting.extend(inside.into_iter().rev().map(|part| (part, paged, depth + 1))),
-            Err(_) => look.cut = true,
         }
     }
     look.took = started.elapsed();

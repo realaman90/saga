@@ -45,8 +45,10 @@ pub struct Look {
     pub fields: Vec<Field>,
     /// Everything on the page that can be read as text.
     pub page: String,
-    /// The list was too long, or a part didn't answer.
+    /// A part of the browser itself didn't answer, or there were too many.
     pub cut: bool,
+    /// The same for the page. Long pages are ordinary, so this says nothing about the window.
+    pub page_cut: bool,
     pub took: Duration,
 }
 
@@ -232,6 +234,9 @@ fn show(look: &Look) {
     println!("--- {:?}", side::tell(look));
     println!("  title: {}\n  name:  {}\n  marks: {}", look.title, look.name, look.marks.join(" · "));
     println!("  looked in {} ms{}", look.took.as_millis(), if look.cut { ", not to the end" } else { "" });
+    if look.page_cut {
+        println!("  the page goes on");
+    }
     for part in look.around.iter().take(60) {
         println!("  around: {}: {} [{}]", part.kind, part.name, part.class);
     }

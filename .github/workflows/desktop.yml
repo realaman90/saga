@@ -71,12 +71,10 @@ jobs:
         working-directory: Desktop
       # What a private window is called in each language. Collected, and not a reason to fail.
       - if: ${{ !cancelled() && runner.os == 'Windows' }}
-        continue-on-error: true
         timeout-minutes: 10
         run: target\debug\saga-probe.exe languages
         working-directory: Desktop
       - if: ${{ !cancelled() && runner.os == 'Linux' }}
-        continue-on-error: true
         timeout-minutes: 10
         run: dbus-run-session -- xvfb-run -a -s "-screen 0 1280x900x24" sh -c 'openbox & sleep 1; target/debug/saga-probe languages'
         working-directory: Desktop
