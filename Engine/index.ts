@@ -10,13 +10,34 @@ import {
 	taskData,
 } from "./planner.js";
 import { zoomLabel, zoomRules, viewRules } from "./view.js";
-import { risky, safe, Halt } from "./safety.js";
+import { plainLinks, risky, safe, Halt } from "./safety.js";
 import { workbook } from "./workbook.js";
 import { menuRules } from "./browsing.js";
 import { choiceRules } from "./buttons.js";
+import { openingFirst } from "./conversation.js";
+import { heard as asWritten, instantly, lesson, refused, soundsLike } from "./instant.js";
+import { places } from "./places.js";
 import { parseOverlaySceneJSON, mergeOverlayUpdate } from "./overlay.js";
 
 export { workbook, parseOverlaySceneJSON, mergeOverlayUpdate };
+
+// Before a task: what the words plainly want, without a model. After it: what to remember about them.
+// The apps keep what was learned and only pass it on. An empty answer means nothing.
+const quietly = (json: string, work: (input: never) => unknown) => {
+	try {
+		const result = work(JSON.parse(json) as never);
+		return result === undefined ? "" : JSON.stringify(result);
+	} catch { return ""; }
+};
+export const instant = (json: string) => quietly(json, instantly);
+export const learn = (json: string) => quietly(json, lesson);
+export const unwanted = (text: string) => refused(text);
+/** What a listener heard, with the addresses in it as they are written. */
+export const heard = (json: string) => quietly(json, (said: { text: string; apps?: string[]; os?: string }) => asWritten(said.text, said.apps, said.os, openingFirst));
+/** The well-known websites an address may have been, when the listener got it wrong. */
+export const slips = (text: string) => { const said = plainLinks(text); return JSON.stringify(soundsLike(said, openingFirst(said))); };
+/** Well-known names a listener may hear. The same for everybody, and nothing from this computer. */
+export const names = () => JSON.stringify(["open", ...places.map(([host, [name]]) => name.includes(" com") || host.split(".")[0].length < 4 && !/^[a-z]{4,}/u.test(name) ? host : /^(?:claude\.ai|linear\.app|lichess\.org)$/u.test(host) ? host : name)]);
 
 // An unresolved hint may be part of a visible label ("Tools" in
 // "More tools") or a native role. Share only words that already occur
@@ -94,7 +115,7 @@ export function start(json: string) {
 				// still goes through the normal policy and native verification.
 				return planned(await ask({
 					type: "plan", system: choiceRules,
-					data: JSON.stringify({ request: request.text, buttons: view?.buttons, pressed: lastPress(frame) }),
+					data: JSON.stringify({ request: frame.goal.text, buttons: view?.buttons, pressed: lastPress(frame) }),
 				}));
 			}
 			// Active guidance replaces the old predicted-label shortcut for this
@@ -136,7 +157,7 @@ export function start(json: string) {
 						};
 					}
 				} else {
-					const review = reviewOptions(view, hint, request.text);
+					const review = reviewOptions(view, hint, frame.goal.text);
 					if (review) {
 						const choice = await ask({
 							type: "decide", review: true, target: review.target, options: review.options,
@@ -150,8 +171,8 @@ export function start(json: string) {
 				const output = await ask({
 					type:"plan", system: selection === "zoomed" ? viewRules : zoomRules,
 					data: JSON.stringify(selection === "zoomed"
-						? {request:request.text, verified:"Zoom finished. Choose the requested capture now."}
-						: {request:request.text, controls:selection.controls, suggestedControl:suggestion}),
+						? {request:frame.goal.text, verified:"Zoom finished. Choose the requested capture now."}
+						: {request:frame.goal.text, controls:selection.controls, suggestedControl:suggestion}),
 				});
 				return planned(output);
 			}

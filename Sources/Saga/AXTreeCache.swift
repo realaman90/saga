@@ -338,7 +338,7 @@ struct CachedAXControl: Equatable {
     // Never persist sensitive or blocked control labels inside the cache.
     let safeControls = controls.filter { control in
       !control.label.isEmpty
-        && !Sharing.sensitive(control.label)
+        && !Sharing.staysHere(control.label)
         && NavigationPolicy.risk(control.label) != .blocked
     }
     let gen = generation(for: key)

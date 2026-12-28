@@ -186,32 +186,67 @@ import Carbon
       && key.flags.isDisjoint(with: [.maskShift, .maskAlternate])
   }
 
+  /// What a key does in a terminal. ⌘C copies there, and Control-C ends what is running.
+  enum ShellKey { case ends, runs }
+  nonisolated static func shellKey(_ chord: String) -> ShellKey? {
+    let parts = chord.lowercased().split(separator: "+").map { $0.trimmingCharacters(in: .whitespaces) }
+    guard let key = parts.last else { return nil }
+    let command = !Set(parts.dropLast()).isDisjoint(with: ["command", "cmd"])
+    let control = !Set(parts.dropLast()).isDisjoint(with: ["control", "ctrl"])
+    // Terminal takes ⌘. for Control-C.
+    if command { return [".", "point", "decimal"].contains(key) ? .ends : nil }
+    guard control else { return nil }
+    if ["c", "d", "z", "\\"].contains(key) { return .ends }
+    // These are Return there.
+    return ["m", "j", "o"].contains(key) ? .runs : nil
+  }
+
   /// Words that Saga typed are only sent, or run in a terminal, after a yes. A Send button asks too.
   private static func askBeforeReturn(
     in app: NSRunningApplication, view: Viewport, op: Operator
   ) async throws {
     let field = ComputerEvent.typingField(pid: app.processIdentifier)
     guard let word = field.returnActs else { return }
+    try await ask(
+      ButtonOffer(label: word, role: .button, effect: .act, review: true, shown: translated(kept: word)),
+      before: field, in: app, view: view, op: op)
+  }
+
+  private static func ask(
+    _ offer: ButtonOffer, before field: ComputerEvent.TypingField, in app: NSRunningApplication,
+    view: Viewport, op: Operator
+  ) async throws {
     let tree = try AXDestinationTree(app: app, view: view)
-    let offer = ButtonOffer(
-      label: word, role: .button, effect: .act, review: true, shown: translated(kept: word))
     try await op.reviewAction(offer, tree: tree) {
       try ensureSafeFocus(in: app)
       try tree.validate()
       // The yes was for this field. A page that moved the cursor meanwhile gets nothing.
       let now = ComputerEvent.typingField(pid: app.processIdentifier).element
-      guard let now, let asked = field.element, CFEqual(now, asked) else { throw Stop.changed }
+      switch (now, field.element) {
+      case (let now?, let asked?): guard CFEqual(now, asked) else { throw Stop.changed }
+      // Some terminals never say where their cursor is.
+      case (nil, nil): guard field.terminal else { throw Stop.changed }
+      default: throw Stop.changed
+      }
     }
     try op.tick("keyboardAction")
   }
 
-  static func pressKey(_ chord: String, in app: NSRunningApplication, op: Operator) async throws {
+  /// `request`: what the person said. Somebody who asks for exactly these keys isn't asked again.
+  static func pressKey(
+    _ chord: String, in app: NSRunningApplication, request: String = "", op: Operator
+  ) async throws {
     try OwnKeyboard.clear()
     try ensureSafeFocus(in: app)
     let parsed = try parseChord(chord)
+    let field = shellKey(chord).map { ($0, ComputerEvent.typingField(pid: app.processIdentifier)) }
     // Somebody who only says “press Return” has already said yes.
-    if endsTyping(parsed), op.typed {
+    if endsTyping(parsed) || field?.0 == .runs && field?.1.terminal == true, op.typed {
       try await askBeforeReturn(in: app, view: Viewport.read(app), op: op)
+    } else if case (.ends, let field)? = field, field.terminal, !KeyIntent.isAsked(chord, in: request) {
+      try await ask(
+        ButtonOffer(label: chord, role: .button, effect: .select, review: true),
+        before: field, in: app, view: Viewport.read(app), op: op)
     }
     try op.tick("keyboardAction")
     try ComputerEvent.shortcut(parsed.code, flags: parsed.flags, pid: app.processIdentifier)

@@ -72,6 +72,8 @@ Saga is free. Connect the AI you already have, or run one on your Mac.
 | **Your Claude plan** | [Claude Code](https://code.claude.com/docs/en/setup) on your Mac, signed in | Part of your plan |
 | **Your own key** | A key from OpenAI, Anthropic, Google, OpenRouter, Ollama Cloud or Cloudflare | That company, for what you use |
 
+**Works best with a model that thinks only a little, in fast mode.** Saga takes many small steps, and long thinking makes you wait at each one. In **Settings → Brain**, set **How long it thinks** to **A little** or less, and turn on **Answer faster**. Not every model or plan has both, and fast answers can cost more.
+
 Your Mac writes down what you say, unless you choose a company for that too.
 
 ## How it works

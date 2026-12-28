@@ -89,7 +89,8 @@ struct LiveSpeech {
 
   mutating func take(now: ContinuousClock.Instant = .now) -> String? {
     defer { self = Self() }
-    let text = fragment.trimmingCharacters(in: .whitespacesAndNewlines)
+    // An address in it is only cleaned. That is no reason to refuse what was asked.
+    let text = PublicHomepage.withoutKeys(fragment).trimmingCharacters(in: .whitespacesAndNewlines)
     guard let updated, now - updated < .seconds(12), !overflow, !text.isEmpty,
       !Sharing.sensitive(text)
     else { return nil }

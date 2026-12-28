@@ -113,6 +113,7 @@
 "Any Model · Text-Only Live" = "Cualquier modelo · Live solo con texto";
 "Anything" = "Lo que sea";
 "Arranging…" = "Ordenando…";
+"As soon as you log in, I’m ready in the background." = "En cuanto inicias sesión, estoy aquí en segundo plano.";
 "Ask" = "Preguntar";
 "Ask %@, %@" = "Preguntar a %@, %@";
 "Ask again" = "Repetir";
@@ -221,7 +222,6 @@
 "Clicking…" = "Pulsando…";
 "Close" = "Cerrar";
 "Close guide" = "Cerrar la guía";
-"Close Saga" = "Salir de Saga";
 "Closed a section" = "Cerré una sección";
 "Cloudflare account ID" = "ID de cuenta de Cloudflare";
 "comes with the brain" = "viene con el cerebro";
@@ -359,12 +359,14 @@
 "Hi, I’m Saga." = "Hola, soy Saga.";
 "Hide from screen share" = "Ocultar al compartir pantalla";
 "Hide it from screen share" = "Ocultar Saga al compartir pantalla";
+"Hide Saga" = "Ocultar Saga";
 "High" = "Alto";
 "Hold %@ to answer, or choose below." = "Mantén %@ para responder, o elige abajo.";
 "Hold %@ to talk" = "Mantén pulsada %@ para hablar";
 "Hold left ⌘ to talk" = "Mantén pulsada ⌘ izquierda para hablar";
 "Hold right ⌘ to talk" = "Mantén pulsada ⌘ derecha para hablar";
 "How long it thinks" = "Cuánto piensa";
+"How you say things" = "Cómo dices las cosas";
 "I already know something about that, or it just changed. Close this and take a look." = "Ya sé algo sobre eso, o acaba de cambiar. Cierra esto y échale un vistazo.";
 "I answered" = "Respondí";
 "I answered on your screen." = "Respondí en tu pantalla.";
@@ -542,8 +544,10 @@
 "I’m not remembering anything" = "No estoy guardando nada en la memoria";
 "I’m not sure the last step worked. Have a look." = "No tengo claro que el último paso haya funcionado. Échale un vistazo.";
 "I’m not sure which website you mean. Say its address, like “chess.com”." = "No tengo claro a qué web te refieres. Di su dirección, como “chess.com”.";
+"I’m only here after you open me." = "Solo estoy aquí cuando me abres.";
 "I’m still learning %lld things from what you open." = "Aún estoy aprendiendo %lld cosas de lo que abres.";
 "I’m still learning 1 thing from what you open." = "Aún estoy aprendiendo 1 cosa de lo que abres.";
+"I’m switched off in System Settings. The switch takes you there." = "El inicio automático está desactivado en Ajustes del Sistema. El interruptor te lleva allí.";
 "Join" = "Unirme";
 "Joining…" = "Enviando…";
 "Just the name of the site, not its address." = "Solo el nombre de la web, no su dirección.";
@@ -570,6 +574,7 @@
 "Last time" = "La última vez";
 "Lately" = "Estos días";
 "Later" = "Después";
+"Learn my words" = "Aprender mis palabras";
 "Leaving full screen…" = "Saliendo de pantalla completa…";
 "left" = "izquierda";
 "Left full screen" = "Salí de pantalla completa";
@@ -912,6 +917,7 @@
 "Start Native Live from the microphone and choose to share the front window. For a custom task model, choose one that accepts images." = "Inicia Native Live desde el micrófono y elige compartir la ventana que tienes delante. Si usas un modelo de tareas propio, elige uno que acepte imágenes.";
 "Start or stop listening" = "Empezar o dejar de escuchar";
 "Start Saga Live" = "Iniciar Saga Live";
+"Start Saga with the Mac" = "Iniciar Saga con el Mac";
 "Start voice + share front window" = "Iniciar voz + compartir ventana activa";
 "Start voice only" = "Iniciar solo voz";
 "Starting Live…" = "Iniciando Live…";
@@ -1019,7 +1025,7 @@
 "The windows you use are off now, because your yes was for somebody else. Turn them on again if you like." = "He dejado de anotar las ventanas que usas porque habías dado permiso a otro cerebro. Si quieres, vuelve a activar esta opción.";
 "The windows you use show up here, with the time." = "Las ventanas que usas aparecen aquí, con la hora.";
 "The windows you use stay off. Turn them on again if you like." = "Sigo sin anotar las ventanas que usas. Si quieres, vuelve a activar esta opción.";
-"Their names and addresses, the words in them and the time. Never a picture. Kept until you press Forget." = "Sus nombres y direcciones, las palabras que contienen y la hora. Nunca una imagen. Se guardan hasta que pulses Olvidar.";
+"Their names, the words in them and the time. Never a picture, and of a link only the website. Kept until you press Forget." = "Sus nombres, las palabras que contienen y la hora. Nunca una imagen, y de un enlace solo el sitio web. Se guardan hasta que pulses Olvidar.";
 "Then %@ thinks too, and doesn’t get what I remember about you." = "Entonces %@ también piensa, y no recibe lo que recuerdo de ti.";
 "Then I’ll stop talking out loud" = "Entonces dejaré de hablar en voz alta";
 "Then nobody thinks for me, until you sign in again or pick another brain." = "Entonces nadie pensará por mí hasta que vuelvas a iniciar sesión o elijas otro cerebro.";
@@ -1154,6 +1160,7 @@
 "When you ask me something, I look at your screen, and whoever thinks for me gets the picture. You can turn that off in Settings." = "Cuando me pides algo, miro tu pantalla, y quien piensa por mí recibe la imagen. Puedes desactivarlo en Ajustes.";
 "When you say %@, you mean %@." = "Cuando dices %@, te refieres a %@.";
 "When you start, %@ hears you until you stop." = "Cuando empiezas, %@ te oye hasta que paras.";
+"When your words have worked once or twice, I do it right away. They stay on this Mac." = "Cuando tus palabras funcionan una o dos veces, lo hago enseguida. Se quedan en este Mac.";
 "Where do I get one?" = "¿Dónde consigo una?";
 "Which app should I skip?" = "¿Qué app debo omitir?";
 "while we talk" = "mientras hablamos";
@@ -1248,5 +1255,11 @@
 "Zoomed out one step." = "Zoom reducido un paso.";
 "Zoomed out to %@%%." = "Zoom reducido al %@ %%.";
 "“%@”" = "“%@”";
+"“%@” is %@." = "“%@” es %@.";
+"“%@” opens %@." = "“%@” abre %@.";
+"“%@” opens what you name." = "“%@” abre lo que nombres.";
+"“%@” scrolls down." = "“%@” baja la página.";
+"“%@” scrolls up." = "“%@” sube la página.";
+"“%@” works right away." = "“%@” funciona enseguida.";
 "⌃ Control" = "⌃ Control";
 "⌥ Option" = "⌥ Opción";

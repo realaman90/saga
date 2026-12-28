@@ -20,5 +20,5 @@ body:
     attributes: { label: "Who does the thinking?", description: "You’ll find it in Settings → Brain", placeholder: "ChatGPT plan, GPT-6.1 Terra" }
   - type: input
     id: version
-    attributes: { label: "Saga and macOS version", placeholder: "0.1.0 on macOS 26" }
+    attributes: { label: "Saga and macOS version", placeholder: "0.1.1 on macOS 26" }
     validations: { required: true }

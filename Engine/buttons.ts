@@ -1,12 +1,12 @@
 import { z } from "zod";
-import { actionRisk, Halt, risky, safe } from "./safety.js";
+import { actionRisk, Halt, risky, safe, safeName } from "./safety.js";
 
 // A capability is valid only on its originating observation. No model
 // output can create a capability or supply the local confirmation receipt.
 const id = z.string().regex(/^button-[1-9]\d{0,15}-[1-9]\d{0,15}$/u);
 const button = z.object({
 	id,
-	label: z.string().trim().min(1).max(90).refine(s => safe(s)),
+	label: z.string().trim().min(1).max(90).refine(s => safeName(s)),
 	role: z.enum(["menu", "tab", "tool", "button", "menuItem", "link", "checkbox", "field"]),
 	effect: z.enum(["reveal", "select", "act", "clear", "remove", "confirmClear"]),
 	review: z.boolean(),

@@ -8,6 +8,11 @@ enum BrowsingMode {
   private static let qualifier =
     /\b(?:in private(?=[.,!?]*$)|(?:(?:in|on|using|with) )?(?:(?:a|an|the|new) ){0,2}(?:in[ -]?cognito|inprivate|privately|private(?= (?:browsing|browser|window|tab|mode)\b))(?: (?:browsing|browser))?(?: (?:window|tab|mode))?)\b/
 
+  /// The request before this one was about a private window.
+  static func wasPrivate(_ recent: [[String: String]]) -> Bool {
+    recent.last { $0["source"] != "talk" }?["request"].map { isPrivate($0, recent: []) } ?? false
+  }
+
   static func isPrivate(_ request: String, recent: [[String: String]]) -> Bool {
     let line = normalized(request)
     if line.firstMatch(of: qualifier) != nil { return true }

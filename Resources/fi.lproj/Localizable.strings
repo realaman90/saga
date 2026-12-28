@@ -113,6 +113,7 @@
 "Any Model · Text-Only Live" = "Mikä tahansa malli · Live vain tekstinä";
 "Anything" = "Mitä vain";
 "Arranging…" = "Järjestän…";
+"As soon as you log in, I’m ready in the background." = "Olen valmiina taustalla heti, kun kirjaudut sisään.";
 "Ask" = "Kysy";
 "Ask %@, %@" = "Kysy: %@, %@";
 "Ask again" = "Kysy uudelleen";
@@ -221,7 +222,6 @@
 "Clicking…" = "Klikkaan…";
 "Close" = "Sulje";
 "Close guide" = "Sulje opas";
-"Close Saga" = "Lopeta Saga";
 "Closed a section" = "Suljin osion";
 "Cloudflare account ID" = "Cloudflaren Account ID";
 "comes with the brain" = "tulee aivojen mukana";
@@ -359,12 +359,14 @@
 "Hi, I’m Saga." = "Hei, olen Saga.";
 "Hide from screen share" = "Piilota näytönjaosta";
 "Hide it from screen share" = "Piilota Saga näytönjaosta";
+"Hide Saga" = "Piilota Saga";
 "High" = "Korkea";
 "Hold %@ to answer, or choose below." = "Pidä %@ pohjassa vastatessasi tai valitse alta.";
 "Hold %@ to talk" = "Pidä %@ pohjassa ja puhu";
 "Hold left ⌘ to talk" = "Pidä vasen ⌘ pohjassa ja puhu";
 "Hold right ⌘ to talk" = "Pidä oikea ⌘ pohjassa ja puhu";
 "How long it thinks" = "Ajatteluaika";
+"How you say things" = "Miten sanot asiat";
 "I already know something about that, or it just changed. Close this and take a look." = "Tiedän siitä jo jotain, tai se muuttui juuri. Sulje tämä ja katso.";
 "I answered" = "Vastasin";
 "I answered on your screen." = "Vastasin näytölläsi.";
@@ -542,8 +544,10 @@
 "I’m not remembering anything" = "En paina mitään mieleeni";
 "I’m not sure the last step worked. Have a look." = "En ole varma, onnistuiko viimeinen vaihe. Voitko tarkistaa?";
 "I’m not sure which website you mean. Say its address, like “chess.com”." = "En ole varma, mitä sivustoa tarkoitat. Sano sen osoite, esimerkiksi ”chess.com”.";
+"I’m only here after you open me." = "Olen täällä vasta, kun avaat minut.";
 "I’m still learning %lld things from what you open." = "Opettelen vielä %lld asiaa siitä, mitä avaat.";
 "I’m still learning 1 thing from what you open." = "Opettelen vielä yhtä asiaa siitä, mitä avaat.";
+"I’m switched off in System Settings. The switch takes you there." = "Automaattinen avaaminen on pois päältä Järjestelmäasetuksissa. Kytkin vie sinut sinne.";
 "Join" = "Liity";
 "Joining…" = "Liitytään…";
 "Just the name of the site, not its address." = "Pelkkä sivuston nimi, ei osoitetta.";
@@ -570,6 +574,7 @@
 "Last time" = "Viimeksi";
 "Lately" = "Äskettäin";
 "Later" = "Myöhemmin";
+"Learn my words" = "Opi sanani";
 "Leaving full screen…" = "Poistun koko näytön tilasta…";
 "left" = "vasen";
 "Left full screen" = "Poistuin koko näytön tilasta";
@@ -912,6 +917,7 @@
 "Start Native Live from the microphone and choose to share the front window. For a custom task model, choose one that accepts images." = "Käynnistä Native Live mikrofonista ja valitse, että jaat päällimmäisen ikkunan. Jos käytät omaa tehtävämallia, valitse sellainen, joka hyväksyy kuvia.";
 "Start or stop listening" = "Aloita tai lopeta kuuntelu";
 "Start Saga Live" = "Käynnistä Saga Live";
+"Start Saga with the Mac" = "Käynnistä Saga Macin mukana";
 "Start voice + share front window" = "Aloita puhe + jaa päällimmäinen ikkuna";
 "Start voice only" = "Aloita vain puhe";
 "Starting Live…" = "Live käynnistyy…";
@@ -1019,7 +1025,7 @@
 "The windows you use are off now, because your yes was for somebody else. Turn them on again if you like." = "En enää kirjaa käyttämiäsi ikkunoita muistiin, koska annoit luvan toiselle tekoälylle. Voit laittaa kirjaamisen takaisin päälle, jos haluat.";
 "The windows you use show up here, with the time." = "Näet täällä käyttämäsi ikkunat ja niiden käyttöajat.";
 "The windows you use stay off. Turn them on again if you like." = "Käyttämiesi ikkunoiden kirjaaminen pysyy pois päältä. Laita se takaisin päälle, jos haluat.";
-"Their names and addresses, the words in them and the time. Never a picture. Kept until you press Forget." = "Niiden nimet ja osoitteet, niissä olevat sanat ja kellonaika. Ei koskaan kuvaa. Säilyvät, kunnes painat Unohda.";
+"Their names, the words in them and the time. Never a picture, and of a link only the website. Kept until you press Forget." = "Niiden nimet, niissä olevat sanat ja kellonaika. Ei koskaan kuvaa, ja linkistä vain sivusto. Säilyvät, kunnes painat Unohda.";
 "Then %@ thinks too, and doesn’t get what I remember about you." = "Silloin myös %@ ajattelee, eikä se saa tietää, mitä muistan sinusta.";
 "Then I’ll stop talking out loud" = "Sitten en enää puhu ääneen";
 "Then nobody thinks for me, until you sign in again or pick another brain." = "Sitten kukaan ei ajattele puolestani, ennen kuin kirjaudut uudelleen tai valitset muut aivot.";
@@ -1154,6 +1160,7 @@
 "When you ask me something, I look at your screen, and whoever thinks for me gets the picture. You can turn that off in Settings." = "Kun pyydät minulta jotain, katson näyttöäsi, ja se, joka ajattelee puolestani, saa kuvan. Voit laittaa sen pois päältä Asetuksissa.";
 "When you say %@, you mean %@." = "Kun sanot %@, tarkoitat tätä: %@.";
 "When you start, %@ hears you until you stop." = "Kun aloitat, %@ kuulee sinut, kunnes lopetat.";
+"When your words have worked once or twice, I do it right away. They stay on this Mac." = "Kun sanasi ovat toimineet kerran tai kahdesti, teen sen heti. Ne pysyvät tällä Macilla.";
 "Where do I get one?" = "Mistä saan avaimen?";
 "Which app should I skip?" = "Minkä apin ohitan?";
 "while we talk" = "kun juttelemme";
@@ -1248,5 +1255,11 @@
 "Zoomed out one step." = "Loitonsin yhden askeleen.";
 "Zoomed out to %@%%." = "Loitonsin näkymää: %@ %%.";
 "“%@”" = "”%@”";
+"“%@” is %@." = "”%@” on %@.";
+"“%@” opens %@." = "”%@” avaa kohteen %@.";
+"“%@” opens what you name." = "”%@” avaa sen, minkä nimeät.";
+"“%@” scrolls down." = "”%@” vierittää alas.";
+"“%@” scrolls up." = "”%@” vierittää ylös.";
+"“%@” works right away." = "”%@” toimii heti.";
 "⌃ Control" = "⌃ ctrl";
 "⌥ Option" = "⌥ optio";

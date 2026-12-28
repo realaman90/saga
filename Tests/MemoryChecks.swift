@@ -1,4 +1,5 @@
 import AppKit
+import SQLite3
 import SwiftUI
 
 extension NativeChecks {
@@ -20,6 +21,36 @@ extension NativeChecks {
       at: dir, withIntermediateDirectories: false,
       attributes: [.posixPermissions: 0o700])
     return MemoryFiles(root: dir.appendingPathComponent("Memory.noindex", isDirectory: true))
+  }
+
+  /// A code that was kept before 0.1.1 goes, and doesn't keep the rest from opening.
+  private static func codesLeave() async throws {
+    let files = try memoryFiles()
+    defer { try? FileManager.default.removeItem(at: files.root.deletingLastPathComponent()) }
+    let first = MemoryStore(files: files, clock: { 1_798_000_000 })
+    try await first.save(MemoryFact(topic: "Copper Finch", value: "Lanternfold")!)
+    var other: OpaquePointer?
+    precondition(sqlite3_open(files.database.path, &other) == SQLITE_OK)
+    let past = """
+      INSERT INTO pages(slot,topic,value,alias,kind,basis,updated,count)
+        SELECT 'garage','Garage','Four Eight Two One','',kind,basis,updated,count FROM pages LIMIT 1;
+      INSERT INTO pages(slot,topic,value,alias,kind,basis,updated,count)
+        SELECT 'door','Door code','Bee 482','',kind,basis,updated,count FROM pages LIMIT 1;
+      INSERT INTO asks VALUES ('\(UUID())',1797999000,'Portkoden är fyra åtta två ett','Leaf','','','done','');
+      INSERT INTO asks VALUES ('\(UUID())',1797999100,'Open example.org/reset/8fK2mQ','Leaf','','','done','');
+      INSERT INTO asks VALUES ('\(UUID())',1797999200,'Make a card','Leaf','','','done','');
+      INSERT INTO asks VALUES ('\(UUID())',1797999300,'\(String(repeating: "a", count: 1025))','Leaf','','','done','');
+      INSERT INTO pages(slot,topic,value,alias,kind,basis,updated,count)
+        SELECT 'book','Favourite novel','Nineteen Eighty Four','',kind,basis,updated,count FROM pages LIMIT 1;
+      DROP TABLE asks_shorter;
+      """
+    precondition(sqlite3_exec(other, past, nil, nil, nil) == SQLITE_OK, String(cString: sqlite3_errmsg(other)))
+    sqlite3_close(other)
+    let second = MemoryStore(files: files, clock: { 1_798_000_000 })
+    let kept = try await second.snapshot().pages.map(\.fact.topic)
+    precondition(Set(kept) == ["Copper Finch", "Favourite novel"], "\(kept)")
+    let lines = try await second.snapshot().asks.map(\.words)
+    precondition(lines == ["Make a card", "Open example.org"], "\(lines)")
   }
 
   /// The app keeps its notes where they always were. A test never opens them.
@@ -84,6 +115,40 @@ extension NativeChecks {
       "Remember what I said", "Do you remember that", "They said remember Paper",
       "Please don’t remember this",
     ] { precondition(!MemoryFact.wantsWrite(text)) }
+    // A code said in words is still a code.
+    for (text, topic, value) in [
+      ("Remember my door code is four eight two one", "door code", "four eight two one"),
+      ("Remember the garage is four eight two one", "garage", "four eight two one"),
+      ("Remember the garage is four-eight-two-one", "garage", "four-eight-two-one"),
+      ("Remember the door code is Bee 482", "door code", "Bee 482"),
+      ("Remember the door code is nineteen eighty four", "door code", "nineteen eighty four"),
+      ("Remember the door code is four eight two", "door code", "four eight two"),
+      ("Kom ihåg att portkoden är fyra åtta två ett", "portkoden", "fyra åtta två ett"),
+      ("Husk at dørkoden er fire to tre en", "dørkoden", "fire to tre en"),
+      ("Muista että ovikoodi on neljä kahdeksan kaksi yksi", "ovikoodi", "neljä kahdeksan kaksi yksi"),
+      ("Retiens que le code du garage est quatre huit deux un", "garage", "quatre huit deux un"),
+      ("Recuerda que el código del garaje es cuatro ocho dos uno", "garaje", "cuatro ocho dos uno"),
+      ("याद रखो कि गैराज का कोड चार आठ दो एक है", "गैराज", "चार आठ दो एक"),
+    ] {
+      precondition(!MemoryFact.safeText(text), text)
+      precondition(MemoryFact(topic: topic, value: value) == nil, text)
+      precondition(MemoryFact.fromRequest(text, topic: topic, value: value, kind: .preference) == nil, text)
+    }
+    // This may be one. Saga doesn't note it, but nobody's note is deleted for it.
+    precondition(MemoryFact(topic: "garage", value: "forty eight twenty one") != nil)
+    precondition(
+      MemoryFact.fromRequest(
+        "Remember the garage is forty eight twenty one", topic: "garage", value: "forty eight twenty one",
+        kind: .preference) == nil)
+    for value in ["Eighteen Twelve", "Nineteen Eighty Four", "One Hundred Twenty", "Twenty Twenty"] {
+      precondition(!SaidDigits.mayBeCode(value) && !MemoryFact.holdsCode(["Favourite", value]), value)
+    }
+    for text in [
+      "Remember I use Paper for one or two sketches", "Remember my studio is Room Twelve",
+      "Remember I use VS Code for the three sketches", "Remember the postal code list is in Paper",
+      "Kom ihåg att jag använder Paper för två skisser", "Remember my favourite novel is Nineteen Eighty Four",
+      "Remember my studio is One Hundred Twenty", "Remember I use Paper for Twenty Twenty Six plans",
+    ] { precondition(MemoryFact.safeText(text), text) }
     precondition(MemoryFact.wantsWrite("Hey Saga, please remember I use Paper for sketches."))
     precondition(
       MemoryFact.fromRequest(
@@ -93,6 +158,8 @@ extension NativeChecks {
       MemoryFact.fromRequest(
         "Remember I use Paperback for sketches.",
         topic: "sketches", value: "Paper", kind: .preference) == nil)
+
+    try await codesLeave()
 
     try await store.save(note("Aurora storyboards", "Glenpost", "Aurora sketchpad"))
     try await store.save(note("Copper Finch", "Lanternfold", "Copper Pinch", .app))

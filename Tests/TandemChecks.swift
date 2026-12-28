@@ -225,6 +225,38 @@ extension NativeChecks {
     }
     precondition(ComputerEvent.lines("Hi,\r\n\r\nBye\rA\u{2028}B") == ["Hi,", "", "Bye", "A", "B"])
     precondition(ComputerEvent.lines("One line") == ["One line"])
+    precondition(ComputerEvent.lines("make\u{3}\u{1B}[A\ttest\u{7F}") == ["make[A\ttest"])
+    // 5g. A key that ends what is running in a terminal asks first, unless the person said that key.
+    for (chord, does) in [
+      ("Control+C", .ends), ("ctrl+c", .ends), ("Control + D", .ends), ("Control+Z", .ends),
+      ("Control+\\", .ends), ("Control+Shift+C", .ends), ("Command+.", .ends),
+      ("Control+M", .runs), ("Control+J", .runs), ("Control+O", .runs),
+      ("Command+C", nil), ("Command+D", nil), ("Command+Z", nil), ("Control+A", nil), ("Control+R", nil),
+      ("C", nil), ("Escape", nil), ("Option+C", nil), ("", nil),
+    ] as [(String, TandemActions.ShellKey?)] {
+      precondition(TandemActions.shellKey(chord) == does, chord)
+    }
+    for text in [
+      "Press control C", "Press Ctrl+C", "press ⌃C", "Hey Saga, please press control C", "Control C", "Control C please", "Press Control C, please?", "¿Puedes presionar Control C?", "Kan du trycka på Ctrl+C?",
+      "Sí, presiona Control C",
+      "Hit ctrl-c, please", "Stop it. Press control C and run the tests", "Can you press the control C keys?",
+      "Tryck på Ctrl+C", "Paina ctrl C", "Tryk på ctrl C", "Appuie sur ctrl C", "Presiona control C",
+      "Pulsa la tecla ctrl C", "Ctrl+C दबाओ",
+    ] { precondition(KeyIntent.isAsked("Control+C", in: text), text) }
+    for text in [
+      "", "Stop the server", "Run the tests", "Press control D", "Press command C", "Press C", "Don’t press control C",
+      "Don't press control C", "Never press ctrl C", "Do not press control C", "Why does it say press control C?",
+      "What does control C do?", "If it hangs, press control C", "Write to Anna: press control C",
+      "Explain when I should press control C", "The guide says press control C", "Did you press control C?",
+      "Is it safe to press control C", "Do I press control C?", "¿Presiono control C?", "Ska jag trycka ctrl C?",
+      "Tryck inte på ctrl C", "Varför ska jag trycka ctrl C?", "Älä paina ctrl C", "Tryk ikke på ctrl C",
+      "N’appuie pas sur ctrl C", "No presiones control C", "Ctrl+C मत दबाओ", "Press control Cmd C",
+      "Press Ctrl+], C, Enter", "Press ctrl, C",
+    ] { precondition(!KeyIntent.isAsked("Control+C", in: text), text) }
+    precondition(!KeyIntent.isAsked("Control+\\", in: "Press control"))
+    precondition(KeyIntent.isAsked("Control+\\", in: "Press Control+\\"))
+    precondition(KeyIntent.isAsked("Command+.", in: "Press Command+.") && KeyIntent.isAsked("Command+.", in: "Press command period"))
+    precondition(!KeyIntent.isAsked("Command+.", in: "Press Command."))
     // What the Mac itself makes of that key: a new line, and never the end of typing.
     final class Field: NSView {
       var asked = [Selector]()
@@ -277,6 +309,8 @@ extension NativeChecks {
     precondition(op.takeSteering() == nil)
     op.steer("my password is secret")
     precondition(op.takeSteering() == nil)
+    op.steer("No, use https://example.org/verify?code=482913 instead")
+    precondition(op.takeSteering() == "No, use example.org/verify instead")
 
     // 7b. IOKit HID takeover policy ("your mouse wins, Esc twice stops")
     var hidPolicy = HIDTakeoverPolicy()

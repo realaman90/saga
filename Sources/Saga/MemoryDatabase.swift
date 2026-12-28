@@ -55,6 +55,8 @@ final class MemoryDatabase {
         id TEXT PRIMARY KEY, at INTEGER NOT NULL, words TEXT NOT NULL, app TEXT NOT NULL,
         apps TEXT NOT NULL, steps TEXT NOT NULL, ending TEXT NOT NULL, echo TEXT NOT NULL);
       CREATE INDEX IF NOT EXISTS byAsked ON asks(at);
+      CREATE TABLE IF NOT EXISTS wordings (
+        id TEXT PRIMARY KEY, entry TEXT NOT NULL, used INTEGER NOT NULL);
       PRAGMA user_version = 1;
       COMMIT;
       """)
@@ -62,6 +64,34 @@ final class MemoryDatabase {
       value.count == 32
     else { throw MemoryError.invalid }
     salt = value
+    // An odd line must not keep the notebook shut. What is left is tried again the next time.
+    try? forgetCodes()
+    try? shortenAsks()
+  }
+
+  /// Before 0.1.1 a code said in words could be kept as a fact. No page can be made of it any more, so
+  /// it would keep the others from showing. An older Saga can add one again, so this looks every time.
+  private func forgetCodes() throws {
+    let codes = try rows("SELECT id,topic,value,alias FROM pages")
+      .filter { MemoryFact.holdsCode(Array($0.dropFirst())) }.compactMap { Int64($0[0]) }
+    guard !codes.isEmpty else { return }
+    try transaction { for id in codes { try remove(id) } }
+  }
+
+  /// The same for what was asked, and for whole addresses in it. Once is enough here.
+  private func shortenAsks() throws {
+    let done = "SELECT 1 FROM sqlite_master WHERE type='table' AND name='asks_shorter'"
+    guard try rows(done).isEmpty else { return }
+    try transaction {
+      for id in try rows("SELECT id FROM asks").map({ $0[0] }) {
+        // One that can't be read would keep the others from showing, too.
+        let old = (try? rows("SELECT words FROM asks WHERE id=?", [id]))?.first?.first
+        let words = old.flatMap { AskedLine.keepable($0) }
+        if words == nil { try rows("DELETE FROM asks WHERE id=?", [id]) }
+        if let words, words != old { try rows("UPDATE asks SET words=? WHERE id=?", [words, id]) }
+      }
+      try script("CREATE TABLE asks_shorter (done INTEGER)")
+    }
   }
 
   // Pending choices need equality counts, not a readable history of the
@@ -173,6 +203,7 @@ final class MemoryDatabase {
       DELETE FROM received;
       DELETE FROM task_records;
       DELETE FROM asks;
+      DELETE FROM wordings;
       INSERT OR IGNORE INTO dirty VALUES (0),(-1);
       """)
     if indexed { try rows("DELETE FROM temp.ranked") }
@@ -189,6 +220,7 @@ final class MemoryDatabase {
     try rows("DELETE FROM task_records WHERE updated <= ?", [cutoff])
     if sqlite3_changes(db) != 0 { try taskChanges() }
     try rows("DELETE FROM asks WHERE at <= ?", [String(time - AskedLine.lifetime)])
+    try rows("DELETE FROM wordings WHERE used <= ?", [cutoff])
   }
 
   func save(
@@ -420,6 +452,32 @@ final class MemoryDatabase {
   }
 
   func forgetAsk(_ id: UUID) throws { try rows("DELETE FROM asks WHERE id=?", [id.uuidString]) }
+
+  // Words that worked before. They are only for doing the same again on this Mac, so they aren't in
+  // the files and never in a request.
+  func wordings() throws -> [LearnedWording] {
+    try rows("SELECT entry FROM wordings ORDER BY used DESC,rowid DESC").compactMap {
+      LearnedWording(json: $0[0])
+    }
+  }
+
+  func keep(_ wordings: [LearnedWording], at time: Int64) throws {
+    for one in wordings {
+      try rows(
+        "INSERT OR REPLACE INTO wordings VALUES (?,?,?)", [one.id, one.json, String(time)])
+    }
+    try rows(
+      "DELETE FROM wordings WHERE rowid IN (SELECT rowid FROM wordings ORDER BY used DESC,rowid DESC LIMIT -1 OFFSET 300)"
+    )
+  }
+
+  func used(_ wordings: [LearnedWording.ID], at time: Int64) throws {
+    for id in wordings { try rows("UPDATE wordings SET used=? WHERE id=?", [String(time), id]) }
+  }
+
+  func forget(_ wordings: [LearnedWording.ID]) throws {
+    for id in wordings { try rows("DELETE FROM wordings WHERE id=?", [id]) }
+  }
 
   func render(_ files: MemoryFiles, rebuild: Bool = false) throws {
     let changes = try rows("SELECT id FROM dirty").compactMap { Int64($0[0]) }

@@ -71,6 +71,8 @@ struct SkippedApp: Identifiable, Equatable {
 
   @Published private(set) var facts = [Fact]()
   @Published private(set) var learning = 0
+  /// The ways of saying things that work without a model now.
+  @Published private(set) var wordings = [LearnedWording]()
   @Published private(set) var today: Date
   @Published private(set) var day: Date
   @Published private(set) var entries = [DayEntry]()
@@ -129,7 +131,7 @@ struct SkippedApp: Identifiable, Equatable {
   func empty(_ page: NotebookPage) -> (title: String, text: String)? {
     switch page {
     case .know:
-      facts.isEmpty ? NotebookWords.knowEmpty(settings) : nil
+      facts.isEmpty && wordings.isEmpty ? NotebookWords.knowEmpty(settings) : nil
     case .today:
       !entries.isEmpty
         ? nil
@@ -167,6 +169,7 @@ struct SkippedApp: Identifiable, Equatable {
       if habits.isEmpty { showsLately = false }
       show(saved.pages)
       learning = saved.pending
+      wordings = saved.wordings
       today = start
       day = target
       entries = DayEntry.day(
@@ -323,6 +326,12 @@ struct SkippedApp: Identifiable, Equatable {
     }
   }
 
+  func forget(_ wording: LearnedWording) async {
+    await forget { try await self.settings.memory.forgetWordings([wording.id]) } then: {
+      self.wordings.removeAll { $0.id == wording.id }
+    }
+  }
+
   func forget(_ task: TaskRecord) async {
     await forget { try await self.settings.memory.forgetTasks([task.id]) } then: {
       self.entries.removeAll { $0.id == task.id.uuidString }
@@ -367,6 +376,7 @@ struct SkippedApp: Identifiable, Equatable {
     do {
       try await settings.memory.clear()
       facts = []
+      wordings = []
       habits = []
       entries.removeAll { if case .window = $0.source { false } else { true } }
     } catch { failed = true }

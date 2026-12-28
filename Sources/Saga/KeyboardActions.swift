@@ -86,6 +86,60 @@ struct KeyIntent: Equatable {
     return false
   }
 
+  /// Did the person ask for exactly these keys? "Press control C" is a yes. "Why does it say press
+  /// control C?", "don't press control C" and "write that control C stops it" are none.
+  static func isAsked(_ chord: String, in request: String) -> Bool {
+    // Without its accent the Spanish yes is an if.
+    let request = request.replacing(/^\s*sí\b[\s,.!]*/.ignoresCase(), with: "")
+    let said = words(spelled(normalized(request))).split(separator: " ").map { ["dot", "point"].contains($0) ? "period" : String($0) }
+    let keys = words(spelled(chord)).split(separator: " ").map(String.init)
+    guard keys.count > 1, said.count >= keys.count, Set(said).isDisjoint(with: refusals) else { return false }
+    // "Can you press control C?" asks for it. "Is it safe to press control C?" asks about it.
+    let line = said.joined(separator: " ")
+    // "Ctrl+], C" is another key, and then a letter.
+    guard spelled(request).firstMatch(of: otherKey) == nil else { return false }
+    guard !request.contains("?") || line.firstMatch(of: asksYou) != nil else { return false }
+    return (0...said.count - keys.count).contains { at in
+      guard Array(said[at..<at + keys.count]) == keys else { return false }
+      let before = said[..<at].reversed().drop { fillers.contains($0) }
+      let after = said[(at + keys.count)...].drop { $0 == "key" }
+      let isPolite: (String) -> Bool = { ["hey", "saga", "please", "now", "yes", "ok", "okay", "tack"].contains($0) }
+      // Nothing else was said, or it says to press them.
+      guard after.allSatisfy(isPolite) && before.allSatisfy(isPolite) || after.first?.hasPrefix("दबा") == true || before.first.map(isPress) == true
+      else { return false }
+      return Set(before).isDisjoint(with: tellings)
+    }
+  }
+  private static let otherKey =
+    /(?i)(?:\b(?:control|ctrl|command|cmd)|[⌃⌘])\s*[+\-]?\s*[^\p{L}\p{N}\s+\-⌃⌘⇧⌥"'“”‘’]/
+  private static let asksYou =
+    /\b(?:(?:can|could|would|will) you|please|kan du|kunde du|kunne du|vil du|voitko|voisitko|(?:peux|pourrais) tu|(?:pouvez|pourriez) vous|puedes|podrias)\b/
+  /// "Command+." and "Control+\" end in a sign that is no word.
+  private static func spelled(_ text: String) -> String {
+    text.replacing(/\+\s*\./, with: " period").replacing(/\+\s*\\/, with: " backslash")
+  }
+  private static func isPress(_ word: String) -> Bool {
+    ["press", "hit", "tap", "push", "use", "do", "tape"].contains(word)
+      || [
+        "tryck", "anvand", "paina", "kayta", "tryk", "brug", "appui", "appuy", "utilis", "presion", "puls", "usa",
+      ].contains { word.hasPrefix($0) }
+  }
+  private static let fillers: Set<String> = [
+    "a", "the", "on", "pa", "sur", "la", "le", "en", "touche", "touches", "tecla", "teclas", "key", "keys",
+  ]
+  private static let refusals: Set<String> = [
+    "don", "dont", "not", "never", "without", "inte", "aldrig", "ala", "ikke", "pas", "sans", "no", "sin", "mat",
+    "bina", "मत", "बिना",
+  ]
+  /// Whatever comes after one of these is only asked or told about, or is for somebody else.
+  private static let tellings: Set<String> = [
+    "why", "what", "how", "should", "did", "does", "happens", "is", "safe", "wait", "tell", "explain", "remind", "send", "reply",
+    "message", "answer", "ask", "hur", "vad", "varfor", "miten", "mita", "miksi",
+    "hvordan", "hvad", "hvorfor", "comment", "pourquoi", "como", "porque", "क्या", "कैसे", "क्यों",
+    "if", "when", "whenever", "where", "about", "write", "type", "note", "add", "say", "says", "said", "om", "nar",
+    "skriv", "jos", "kun", "kirjoita", "hvis", "si", "quand", "ecris", "cuando", "escribe", "अगर", "जब",
+  ]
+
   static func navigation(_ request: String, role: String) -> [Self] {
     let line = words(request)
     let explicit = line.firstMatch(of: /\b(?:command|control|shift|option)\b/) != nil

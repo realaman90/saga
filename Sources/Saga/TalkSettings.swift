@@ -6,6 +6,7 @@ struct TalkSettings: View {
   @ObservedObject var settings: Preferences
   @ObservedObject var room: BrainRoom
   @ObservedObject var version: NewVersion
+  @ObservedObject var start: StartsWithMac
   @AppStorage("disableSagaVoice") private var mute = false
   @AppStorage("pinSagaDisplay") private var pin = false
   @State private var pet = DoodlePet.saved
@@ -50,6 +51,7 @@ struct TalkSettings: View {
             }
           }
           placing
+          if start.offered { starting }
           if allowed { AccessRow(setup: setup) }
           SettingRow(
             title: translated("Spreadsheets I made"),
@@ -87,6 +89,11 @@ struct TalkSettings: View {
     .onChange(of: state) { old, new in
       // The permission card has its own answer. Only a switch gets a smile.
       if old.allowed == new.allowed { beGlad() }
+    }
+    .onAppear { start.refresh() }
+    // Back from System Settings, maybe.
+    .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in
+      start.refresh()
     }
     .onDisappear { smile?.cancel() }
   }
@@ -300,6 +307,19 @@ struct TalkSettings: View {
       return translated("Ollama turns your voice into words on this Mac. Your brain only gets the words.")
     }
     return translated("\(provider.name) hears you while I listen. Your brain only gets the words.")
+  }
+
+  private var starting: some View {
+    let title = translated("Start Saga with the Mac")
+    let detail =
+      switch start.state {
+      case .on: translated("As soon as you log in, I’m ready in the background.")
+      case .off: translated("I’m only here after you open me.")
+      case .refused: translated("I’m switched off in System Settings. The switch takes you there.")
+      }
+    return SettingRow(title: title, detail: detail) {
+      BlueSwitch(title: title, on: Binding(get: { start.state == .on }, set: { start.set($0) }))
+    }
   }
 
   private var placing: some View {

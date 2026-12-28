@@ -119,9 +119,23 @@ enum Section: String, CaseIterable, Identifiable {
     }
   }
 
-  func startSetup() {
+  /// Started with the Mac, Saga keeps everything it wants to show or ask until somebody turns to it.
+  private(set) var waits = false
+
+  func startSetup(quietly: Bool = false) {
+    waits = quietly
+    if quietly { return StartsWithMac.shared.refresh() }
     let back = LanguageChoice.cameBack()
     welcome.greet { [weak self] in self?.goOn(back: back) }
+  }
+
+  /// Somebody turns to Saga for the first time since the Mac started it. What waited comes first, and nobody is
+  /// listened to meanwhile.
+  private func start(then wish: @escaping (Setup) -> Void) {
+    owner?.endVoiceLog("settings")
+    owner?.stopSession()
+    wanted = { [weak self] in self.map(wish) }
+    startSetup()
   }
 
   private func goOn(back: Bool) {
@@ -137,10 +151,13 @@ enum Section: String, CaseIterable, Identifiable {
       section = page
     } else if back || !Preferences.shared.configured {
       show()
+    } else {
+      StartsWithMac.shared.begin()
     }
   }
 
   func showGuide(first: Bool = false) {
+    if waits { return start { $0.showGuide(first: first) } }
     if welcome.comesFirst() { return wanted = { [weak self] in self?.showGuide(first: first) } }
     guard let owner else { return }
     firstRun = first
@@ -180,6 +197,8 @@ enum Section: String, CaseIterable, Identifiable {
       if needsModel {
         section = .brain
         presentSettings()
+      } else {
+        StartsWithMac.shared.begin(when: Preferences.shared.configured)
       }
     case .stop:
       permissionHint = true
@@ -301,6 +320,7 @@ enum Section: String, CaseIterable, Identifiable {
   }
 
   func show() {
+    if waits { return start { $0.show() } }
     if welcome.comesFirst() { return wanted = { [weak self] in self?.show() } }
     if flow.active || guide.isVisible {
       finishGuide()
@@ -361,6 +381,7 @@ enum Section: String, CaseIterable, Identifiable {
     closing = nil
     window.orderOut(nil)
     window.contentView = nil
+    StartsWithMac.shared.begin(when: Preferences.shared.configured && welcome.window == nil)
   }
   func windowWillClose(_ notification: Notification) { hide() }
 

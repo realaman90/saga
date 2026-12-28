@@ -54,7 +54,7 @@ final class PointAnswer: PointAnswering {
   /// What may leave the Mac. Nil when the words, or the line they stand in, look private: one word
   /// from a line about a password may be the password.
   nonisolated static func message(_ ask: String, about target: PointTarget) -> String? {
-    guard !Sharing.sensitive(target.text), !Sharing.sensitive(target.line ?? ""),
+    guard !Sharing.staysHere(target.text), !Sharing.staysHere(target.line ?? ""),
       target.line.map({ PrivacyFilter.sanitizeText($0, maxLength: 4000, forTask: true) != nil }) ?? true,
       let text = PrivacyFilter.sanitizeText(target.text, maxLength: 1200, forTask: true), !text.isEmpty
     else { return nil }

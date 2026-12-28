@@ -101,7 +101,7 @@ final class Operator {
   var didProgress: () -> Void = {}
 
   func steer(_ note: String) {
-    let trimmed = note.trimmingCharacters(in: .whitespacesAndNewlines)
+    let trimmed = PublicHomepage.withoutKeys(note).trimmingCharacters(in: .whitespacesAndNewlines)
     guard !trimmed.isEmpty, trimmed.utf16.count <= 300, !Sharing.sensitive(trimmed) else { return }
     if let existing = pendingSteering {
       let combined = existing + " " + trimmed

@@ -107,6 +107,26 @@ extension NativeChecks {
       channel.close()
       precondition(network.cancelled)
     }
+    // The newest OpenAI listener gets well-known names, so that "open chess.com" isn't one word. They
+    // are the same for everybody. No other listener gets them.
+    let key = try Credential("fixture-" + UUID().uuidString, for: .openAI)
+    func body(_ provider: Provider, _ model: String) throws -> String {
+      let key = try Credential("fixture-" + UUID().uuidString, for: provider)
+      let request = try audio.upload(
+        SpeechSelection(.provider(provider), model), credential: key, names: ["open", "chess.com"])
+      return String(decoding: request.httpBody ?? Data(), as: UTF8.self)
+    }
+    let told = try body(.openAI, "gpt-transcribe")
+    precondition(told.contains("name=\"keywords[]\"\r\n\r\nchess.com\r\n") && told.contains("name=\"prompt\""))
+    for (provider, model) in [
+      (Provider.openAI, "whisper-1"), (.fish, "transcribe-2-pro"), (.ollama, "gpt-transcribe"),
+      (.openRouter, "openai/gpt-transcribe"),
+    ] {
+      let plain = try body(provider, model)
+      precondition(!plain.contains("chess.com") && !plain.contains("name=\"prompt\""))
+    }
+    let silent = try audio.upload(SpeechSelection(.provider(.openAI), "gpt-transcribe"), credential: key)
+    precondition(!String(decoding: silent.httpBody ?? Data(), as: UTF8.self).contains("name=\"prompt\""))
     let choice = try SpeechSelection(.local, "voice-fixture")
     try prefs.useSpeech(choice)
     let net = FixtureTransport()

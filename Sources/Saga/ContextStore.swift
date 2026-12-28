@@ -15,7 +15,6 @@ struct ContextSnapshot: Equatable, Identifiable, Sendable, Codable {
   let appBundle: String
   let appName: String
   let windowTitle: String
-  let urlOrPath: String
   let focusedName: String
   let focusedRole: String
   let focusedPath: String
@@ -29,7 +28,6 @@ struct ContextSnapshot: Equatable, Identifiable, Sendable, Codable {
     appBundle: String,
     appName: String,
     windowTitle: String,
-    urlOrPath: String = "",
     focusedName: String = "",
     focusedRole: String = "",
     focusedPath: String = "",
@@ -42,7 +40,6 @@ struct ContextSnapshot: Equatable, Identifiable, Sendable, Codable {
     self.appBundle = appBundle
     self.appName = appName
     self.windowTitle = windowTitle
-    self.urlOrPath = urlOrPath
     self.focusedName = focusedName
     self.focusedRole = focusedRole
     self.focusedPath = focusedPath
@@ -87,7 +84,6 @@ struct ContextSnapshotHit: Equatable, Identifiable, Sendable, Codable {
   let appBundle: String
   let appName: String
   let windowTitle: String
-  let urlOrPath: String
   let focusedName: String
   let focusedRole: String
   let focusedPath: String
@@ -274,28 +270,21 @@ actor ContextStore {
         isPrivate: false,
         secureInput: false
       ),
-      let cleanBody = PrivacyFilter.sanitizeText(input.body)
+      let cleanBody = PrivacyFilter.noteText(input.body)
     else {
       throw ContextStoreError.blockedByPrivacy
     }
-    let cleanURL: String
-    if input.urlOrPath.isEmpty {
-      cleanURL = ""
-    } else if let sanitizedURL = PrivacyFilter.sanitizeURLOrPath(input.urlOrPath) {
-      cleanURL = sanitizedURL
-    } else {
-      cleanURL = ""
-    }
     let cleanFocusedName = input.focusedName.isEmpty
-      ? "" : (PrivacyFilter.sanitizeText(input.focusedName, maxLength: 240) ?? "")
+      ? "" : (PrivacyFilter.noteText(input.focusedName, maxLength: 240) ?? "")
     let cleanFocusedRole = input.focusedRole.isEmpty
       ? "" : (PrivacyFilter.sanitizeText(input.focusedRole, maxLength: 120) ?? "")
     let cleanFocusedPath = input.focusedPath.isEmpty
-      ? "" : (PrivacyFilter.sanitizeText(input.focusedPath, maxLength: 400) ?? "")
+      ? "" : (PrivacyFilter.noteText(input.focusedPath, maxLength: 400) ?? "")
     let cleanAppName = PrivacyFilter.sanitizeText(input.appName, maxLength: 160) ?? input.appBundle
     let cleanTitle = input.windowTitle.isEmpty
-      ? "" : (PrivacyFilter.sanitizeText(input.windowTitle, maxLength: 320) ?? "")
-    let hash = input.contentHash.isEmpty
+      ? "" : (PrivacyFilter.noteText(input.windowTitle, maxLength: 320) ?? "")
+    let isWhole = cleanTitle == input.windowTitle && cleanBody == input.body
+    let hash = input.contentHash.isEmpty || !isWhole
       ? ContextSnapshot.computeHash(
         appBundle: input.appBundle, windowTitle: cleanTitle, body: cleanBody)
       : input.contentHash
@@ -304,7 +293,6 @@ actor ContextStore {
       appBundle: input.appBundle.trimmingCharacters(in: .whitespacesAndNewlines),
       appName: cleanAppName,
       windowTitle: cleanTitle,
-      urlOrPath: cleanURL,
       focusedName: cleanFocusedName,
       focusedRole: cleanFocusedRole,
       focusedPath: cleanFocusedPath,
@@ -800,6 +788,7 @@ private final class ContextDatabase {
         app_bundle TEXT NOT NULL,
         app_name TEXT NOT NULL,
         window_title TEXT NOT NULL,
+        -- Always empty since 0.1.1. An address can open something for whoever has it.
         url_or_path TEXT NOT NULL DEFAULT '',
         focused_name TEXT NOT NULL DEFAULT '',
         focused_role TEXT NOT NULL DEFAULT '',
@@ -850,6 +839,40 @@ private final class ContextDatabase {
       COMMIT;
       """
     )
+    // An odd note must not keep the rest shut. What is left is tried again the next time.
+    try? forgetAddresses()
+  }
+
+  /// Notes from before 0.1.1 can have whole addresses in them. This cuts them down, once.
+  private func forgetAddresses() throws {
+    let done = "SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'sites_only'"
+    guard try query(done).isEmpty else { return }
+    try transaction {
+      try exec("UPDATE snapshots SET url_or_path = '' WHERE url_or_path <> ''")
+      let rows = try query("SELECT rowid FROM snapshots").compactMap { $0.first?.int64Value }
+      for row in rows {
+        let columns = "window_title, body, focused_name, focused_path, app_name, app_bundle"
+        guard
+          let old = (try? query("SELECT \(columns) FROM snapshots WHERE rowid = ?", [.int(row)]))?
+            .first?.map(\.stringValue)
+        else { continue }
+        let new = old.prefix(4).map(PrivacyFilter.sitesOnly)
+        guard new != Array(old.prefix(4)) else { continue }
+        try query(
+          "UPDATE snapshots SET window_title = ?, body = ?, focused_name = ?, focused_path = ? WHERE rowid = ?",
+          new.map { .text($0) } + [.int(row)])
+        // The next look at the same window finds this note again. Two notes that are alike now both stay.
+        let hash = ContextSnapshot.computeHash(appBundle: old[5], windowTitle: new[0], body: new[1])
+        try query("UPDATE OR IGNORE snapshots SET content_hash = ? WHERE rowid = ?", [.text(hash), .int(row)])
+        try query("DELETE FROM snapshots_fts WHERE rowid = ?", [.int(row)])
+        try query(
+          "INSERT INTO snapshots_fts(rowid, window_title, body, focused_name, app_name) VALUES (?, ?, ?, ?, ?)",
+          [.int(row)] + [new[0], new[1], new[2], old[4]].map { .text($0) })
+      }
+      // Otherwise the search still has the old words in it.
+      try exec("INSERT INTO snapshots_fts(snapshots_fts) VALUES('optimize')")
+      try exec("CREATE TABLE sites_only (done INTEGER)")
+    }
   }
 
   deinit {
@@ -1000,17 +1023,16 @@ private final class ContextDatabase {
     try query(
       """
       INSERT INTO snapshots(
-        id, app_bundle, app_name, window_title, url_or_path,
+        id, app_bundle, app_name, window_title,
         focused_name, focused_role, focused_path, content_hash, body,
         captured_at, last_seen_at
-      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
       """,
       [
         .text(snap.id),
         .text(snap.appBundle),
         .text(snap.appName),
         .text(snap.windowTitle),
-        .text(snap.urlOrPath),
         .text(snap.focusedName),
         .text(snap.focusedRole),
         .text(snap.focusedPath),
@@ -1038,21 +1060,20 @@ private final class ContextDatabase {
   }
 
   private func decodeSnapshot(_ row: [SQLCell]) throws -> ContextSnapshot {
-    guard row.count >= 12,
-      let capturedAt = row[10].int64Value,
-      let lastSeenAt = row[11].int64Value
+    guard row.count >= 11,
+      let capturedAt = row[9].int64Value,
+      let lastSeenAt = row[10].int64Value
     else { throw ContextStoreError.invalid }
     return ContextSnapshot(
       id: row[0].stringValue,
       appBundle: row[1].stringValue,
       appName: row[2].stringValue,
       windowTitle: row[3].stringValue,
-      urlOrPath: row[4].stringValue,
-      focusedName: row[5].stringValue,
-      focusedRole: row[6].stringValue,
-      focusedPath: row[7].stringValue,
-      contentHash: row[8].stringValue,
-      body: row[9].stringValue,
+      focusedName: row[4].stringValue,
+      focusedRole: row[5].stringValue,
+      focusedPath: row[6].stringValue,
+      contentHash: row[7].stringValue,
+      body: row[8].stringValue,
       capturedAt: capturedAt,
       lastSeenAt: lastSeenAt
     )
@@ -1061,7 +1082,7 @@ private final class ContextDatabase {
   func snapshot(id: String) throws -> ContextSnapshot? {
     let rows = try query(
       """
-      SELECT id, app_bundle, app_name, window_title, url_or_path,
+      SELECT id, app_bundle, app_name, window_title,
              focused_name, focused_role, focused_path, content_hash, body,
              captured_at, last_seen_at
       FROM snapshots
@@ -1076,7 +1097,7 @@ private final class ContextDatabase {
   func recentSnapshots(limit: Int) throws -> [ContextSnapshot] {
     let rows = try query(
       """
-      SELECT id, app_bundle, app_name, window_title, url_or_path,
+      SELECT id, app_bundle, app_name, window_title,
              focused_name, focused_role, focused_path, content_hash, body,
              captured_at, last_seen_at
       FROM snapshots
@@ -1091,7 +1112,7 @@ private final class ContextDatabase {
   func recentSnapshotHits(appBundle: String, limit: Int) throws -> [ContextSnapshotHit] {
     let rows = try query(
       """
-      SELECT id, app_bundle, app_name, window_title, url_or_path,
+      SELECT id, app_bundle, app_name, window_title,
              focused_name, focused_role, focused_path, body,
              captured_at, last_seen_at
       FROM snapshots
@@ -1102,21 +1123,20 @@ private final class ContextDatabase {
       [.text(appBundle), .int(Int64(limit))]
     )
     return try rows.map { row in
-      guard row.count >= 11,
-        let capturedAt = row[9].int64Value,
-        let lastSeenAt = row[10].int64Value
+      guard row.count >= 10,
+        let capturedAt = row[8].int64Value,
+        let lastSeenAt = row[9].int64Value
       else { throw ContextStoreError.invalid }
-      let body = row[8].stringValue
+      let body = row[7].stringValue
       let snippet = body.count <= 160 ? body : String(body.prefix(159)) + "…"
       return ContextSnapshotHit(
         id: row[0].stringValue,
         appBundle: row[1].stringValue,
         appName: row[2].stringValue,
         windowTitle: row[3].stringValue,
-        urlOrPath: row[4].stringValue,
-        focusedName: row[5].stringValue,
-        focusedRole: row[6].stringValue,
-        focusedPath: row[7].stringValue,
+        focusedName: row[4].stringValue,
+        focusedRole: row[5].stringValue,
+        focusedPath: row[6].stringValue,
         snippet: snippet,
         capturedAt: capturedAt,
         lastSeenAt: lastSeenAt,
@@ -1128,7 +1148,7 @@ private final class ContextDatabase {
   func searchSnapshots(ftsQuery: String, limit: Int) throws -> [ContextSnapshotHit] {
     let rows = try query(
       """
-      SELECT s.id, s.app_bundle, s.app_name, s.window_title, s.url_or_path,
+      SELECT s.id, s.app_bundle, s.app_name, s.window_title,
              s.focused_name, s.focused_role, s.focused_path,
              snippet(snapshots_fts, 1, '', '', '…', 20),
              s.body, s.captured_at, s.last_seen_at,
@@ -1142,28 +1162,27 @@ private final class ContextDatabase {
       [.text(ftsQuery), .int(Int64(limit))]
     )
     return try rows.map { row in
-      guard row.count >= 13,
-        let capturedAt = row[10].int64Value,
-        let lastSeenAt = row[11].int64Value
+      guard row.count >= 12,
+        let capturedAt = row[9].int64Value,
+        let lastSeenAt = row[10].int64Value
       else { throw ContextStoreError.invalid }
-      let rawSnippet = row[8].stringValue.trimmingCharacters(in: .whitespacesAndNewlines)
-      let fallbackBody = row[9].stringValue
+      let rawSnippet = row[7].stringValue.trimmingCharacters(in: .whitespacesAndNewlines)
+      let fallbackBody = row[8].stringValue
       let snippet: String
       if !rawSnippet.isEmpty {
         snippet = rawSnippet
       } else {
         snippet = fallbackBody.count <= 160 ? fallbackBody : String(fallbackBody.prefix(159)) + "…"
       }
-      let bm25 = row[12].doubleValue ?? 0
+      let bm25 = row[11].doubleValue ?? 0
       return ContextSnapshotHit(
         id: row[0].stringValue,
         appBundle: row[1].stringValue,
         appName: row[2].stringValue,
         windowTitle: row[3].stringValue,
-        urlOrPath: row[4].stringValue,
-        focusedName: row[5].stringValue,
-        focusedRole: row[6].stringValue,
-        focusedPath: row[7].stringValue,
+        focusedName: row[4].stringValue,
+        focusedRole: row[5].stringValue,
+        focusedPath: row[6].stringValue,
         snippet: snippet,
         capturedAt: capturedAt,
         lastSeenAt: lastSeenAt,

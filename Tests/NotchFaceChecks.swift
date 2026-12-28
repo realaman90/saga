@@ -374,8 +374,11 @@ extension NativeChecks {
     writer.hovering = false
     show(geo)
     try require(top.restingFrame == frame)
-    // Once it is still, the words fit on the black shape, below the camera.
-    try await Task.sleep(for: .milliseconds(600))
+    // Once it is still, the words fit on the black shape, below the camera. A busy Mac takes longer.
+    for _ in 0..<50 {
+      try await Task.sleep(for: .milliseconds(100))
+      if top.pane.frame == frame { break }
+    }
     try require(top.pane.frame == frame && top.sheet.frame.minX == 22)
     try require(top.sheet.frame.maxY <= frame.height - 32)
     // The mouse on it stops the clock. The × closes only this one.
@@ -494,12 +497,13 @@ extension NativeChecks {
         dismiss: {}, validate: {})
     }
     // "Don’t" came too early, and "approve" right behind it is no yes.
-    try await Task.sleep(for: .milliseconds(200))
+    // Said as soon as it is asked, since 0.7 seconds later it would be a clear no.
+    for _ in 0..<200 where !second.isWaiting { try await Task.sleep(for: .milliseconds(10)) }
     second.overhear()
-    try await Task.sleep(for: .milliseconds(300))
     let settled = ContinuousClock.now
     try require(second.hear("Don’t", began: settled - .seconds(1), ended: settled - .seconds(1)))
-    try await Task.sleep(for: .milliseconds(600))
+    for _ in 0..<50 where !second.takesAnswers { try await Task.sleep(for: .milliseconds(100)) }
+    try require(second.takesAnswers && second.isWaiting)
     try require(second.hear("approve", began: settled + .milliseconds(500)) && second.isWaiting)
     // A yes to another question is none to this one.
     second.missed()

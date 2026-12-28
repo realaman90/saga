@@ -102,6 +102,18 @@ extension NativeChecks {
           text, last: nil, name: "Lanternfold", kind: .app, privateWindow: false, task: UUID())!)
     }
     await book.reload()
+    // The words that worked are on the same page.
+    try await prefs.memory.keepWordings(wordings)
+    await book.reload()
+    precondition(
+      Set(book.wordings.map { FactSentence($0).text }) == [
+        "“hop over to …” opens what you name.", "“the daily fern” is dailyfern.com.",
+        "“glide a tad lower” scrolls down.",
+      ])
+    await book.forget(book.wordings.first { $0.kind == .name }!)
+    precondition(book.wordings.count == 2 && book.facts.count == 3 && book.problem.isEmpty)
+    let kept = try await prefs.memory.wordings()
+    precondition(kept.count == 2)
     let lines = Set(book.facts.map(\.page.sentence.text))
     precondition(
       lines == [

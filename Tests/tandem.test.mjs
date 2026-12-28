@@ -1083,7 +1083,14 @@ test("any ordinary request can lead to a website: it opens, or it asks", async (
 		assert.equal(got.confirm, "false", text);
 	}
 	for (const [text, target, extra] of [
-		["Open chest.com", "chess.com"], ["Go to chess dot org", "chess.com"], ["Open chess.com", "chess-login.com"],
+		// Another address than the one that was heard. It can be a slip of the listener, or a bank.
+		["Hey, open chest.com.", "chess.com"], ["Open chase.com", "chess.com"], ["Open chase.com and check my balance", "chess.com"], ["Open githab.com", "github.com"], ["Open githab.com", "gitlab.com"],
+		["Öppna chest.com", "chess.com"], ["Open cloud.ai", "claude.ai"],
+		["Hey open chase dot com.", "chess.com"], ["Open cloud dot ai.", "claude.ai"], ["Open the website chase dot com and check my balance", "chess.com"], ["Open docs dot google dot com", "mail.google.com"], ["Open chase dot bank", "chess.com"], ["Open chase dot com and check my bank account", "bank.com"],
+		["Open chest.com", "chess.com", { input: "typed" }], ["Open chest.com", "chess-login.com"], ["Open chest.com", "lichess.org"], ["What is chest.com?", "chess.com"],
+		// A lookalike, and a guess right after a private window.
+		["Open GitHub", "git-hub.com"], ["Hey, open chest.com.", "chess.com", past("Open a private window", "completed")],
+		["Go to chess dot org", "chess.com"], ["Open chess.net", "chess.com"], ["Open chess.com", "chess-login.com"],
 		["Play some music", "open.spotify.com"], ["I want to watch a movie", "netflix.com"], ["Order a pizza", "dominos.com"],
 		["Look up Magnus Carlsen", "wikipedia.org"], ["Open mail", "mail.evil.zone.com"], ["What time is it", "chess.com"],
 		// What was read on the screen is no question of Saga's.
@@ -1604,4 +1611,64 @@ test("an answer about one place on the screen can offer to show it", async () =>
 	const drawn = await t.action({ op: "overlayRender", finish: true, overlayScene: { version: 1, ttlMs: 15000, primitives: [
 		{ kind: "highlight", id: "clause", target: { kind: "text", query: "Term of Confidentiality" } }] } });
 	assert.equal(drawn.op, "overlayRender");
+});
+
+test("a misheard address opens after one yes, and a page never decides about it", async () => {
+	for (const [text, target] of [
+		["Hey, open chest.com.", "chess.com"], ["Open klana.com", "klarna.com"], ["Open lychess.org please", "lichess.org"], ["Openklarna.com.", "klarna.com"],
+		["Öppna chest.com", "chess.com"], ["Hey, OpenChest.com.", "chess.com"], ["Open cloud.ai", "claude.ai"],
+	]) {
+		const t = task({ text, input: "voice" });
+		assert.match(JSON.parse((await t.take()).data).misheard, /listener may have written it wrong/u, text);
+		const go = await t.action({ op: "visit", target, confirm: false, finish: true });
+		assert.equal(go.op, "visit", text);
+		// It is never what was heard, so it is asked about once, and then remembered.
+		assert.equal(go.confirm, "true", text);
+		assert.equal((await t.submit(receipt(1, "opened", { visited: { host: target, approved: go.confirm === "true" } }))).type, "complete", text);
+	}
+	// The ones that need no other word are done with one step, too, by every name they have.
+	for (const [text, target] of [["Open Gmail", "mail.google.com"], ["Open Twitter", "x.com"], ["Open Hacker News", "news.ycombinator.com"], ["Öppna Aftonbladet", "aftonbladet.se"], ["Open the chess website", "chess.com"]]) {
+		const t = task({ text, input: "voice" });
+		await t.take();
+		assert.equal((await t.action({ op: "visit", target })).confirm, "false", text);
+		assert.equal((await t.submit(site(1, target))).type, "complete", text);
+	}
+	const more = task({ text: "Open chest.com and start a game", input: "voice" });
+	await more.take();
+	assert.equal((await more.action({ op: "visit", target: "chess.com" })).confirm, "true");
+	assert.equal((await more.submit(receipt(1, "opened", { visited: { host: "chess.com", approved: true } }))).type, "plan");
+	const dotted = task({ text: "Hey open chase dot com.", input: "voice" });
+	await dotted.take();
+	assert.equal((await dotted.action({ op: "visit", target: "chess.com" })).confirm, "true");
+	assert.equal((await dotted.submit(receipt(1, "opened", { visited: { host: "chess.com", approved: true } }))).type, "complete");
+	// The one that was said, however it is written, and a "dot com" that isn't what they want to open.
+	for (const [text, target] of [
+		["Open chess dot com", "chess.com"], ["Open board leaf dot com", "boardleaf.com"], ["Open board leaf dot com", "board-leaf.com"], ["Open docs dot google dot com", "docs.google.com"], ["Open google dot com", "google.com"],
+		["Open bbc dot co dot uk", "bbc.co.uk"], ["Open Wikipedia and look up the dot com bubble", "wikipedia.org"], ["Open Google and search for chess dot com", "google.com"], ["Open Google to search for chase dot com", "google.com"], ["Open up the site linear dot app please", "linear.app"],
+	]) {
+		const t = task({ text, input: "voice" });
+		await t.take();
+		assert.equal((await t.action({ op: "visit", target })).confirm, "false", text + " " + target);
+	}
+	// The address here is what to look for, and that is still left to do.
+	for (const input of ["voice", "typed"]) for (const text of ["Open Google and search for github.com", "Open Google to search for chase dot com"]) {
+		const search = task({ text, input });
+		await search.take();
+		await search.action({ op: "visit", target: "google.com" });
+		assert.equal((await search.submit(receipt(1, "opened", { visited: { host: "google.com", approved: true } }))).type, "plan", input);
+	}
+	for (const [text, input] of [["Open chest.com", "typed"], ["Open Notes and type chest.com", "voice"], ["Show me chest.com in this document", "voice"], ["Open YouTube", "voice"], ["Open chess.com", "voice"]]) {
+		const t = task({ text, input });
+		assert.equal(JSON.parse((await t.take()).data).misheard, undefined, text);
+	}
+	// The same again, right after it opened, was hardly what they wanted.
+	const again = task({ text: "Open chase.com", input: "voice", recentTurns: [{ request: "Open chase.com", reply: "Opened the homepage of chase.com", outcome: "completed" }] });
+	assert.match(JSON.parse((await again.take()).data).misheard, /for the same again/u);
+	const t = task({ text: "Show me where chest.com is mentioned", input: "voice" });
+	await t.take();
+	const look = await t.action({ op: "inspectUI" });
+	assert.equal(look.op, "inspectUI");
+	await t.submit(receipt(1, "observed", { controls: ["chess.com"] }));
+	const visit = await t.action({ op: "visit", target: "chess.com", confirm: false });
+	assert.ok(visit.type === "result" || visit.type === "plan" || visit.confirm === "true", JSON.stringify(visit));
 });

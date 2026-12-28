@@ -7,6 +7,7 @@ actor MemoryStore {
     let pages: [MemoryPage]
     let tasks: [TaskRecord]
     var asks = [AskedLine]()
+    var wordings = [LearnedWording]()
     let pending: Int
     let wikiReady: Bool
   }
@@ -66,7 +67,8 @@ actor MemoryStore {
     let db = try open()
     let synced = (try? flush()) != nil
     return try Snapshot(
-      pages: db.all(), tasks: db.tasks(), asks: db.asks(at: clock()), pending: db.pending(), wikiReady: synced)
+      pages: db.all(), tasks: db.tasks(), asks: db.asks(at: clock()),
+      wordings: db.wordings(), pending: db.pending(), wikiReady: synced)
   }
 
   func wiki() throws -> URL {
@@ -129,6 +131,34 @@ actor MemoryStore {
     let db = try open()
     try db.transaction { try db.forgetTask(id) }
     try flush()
+  }
+
+  // MARK: Words that worked before
+
+  func wordings() throws -> [LearnedWording] {
+    guard database != nil || FileManager.default.fileExists(atPath: files.database.path) else {
+      return []
+    }
+    return try open().wordings()
+  }
+
+  func keepWordings(_ wordings: [LearnedWording], without old: [LearnedWording.ID] = []) throws {
+    let db = try open()
+    try db.transaction {
+      try Task.checkCancellation()
+      try db.forget(old)
+      try db.keep(wordings, at: clock())
+    }
+  }
+
+  func usedWordings(_ ids: [LearnedWording.ID]) throws {
+    let db = try open()
+    try db.transaction { try db.used(ids, at: clock()) }
+  }
+
+  func forgetWordings(_ ids: [LearnedWording.ID]) throws {
+    let db = try open()
+    try db.transaction { try db.forget(ids) }
   }
 
   // MARK: What the person asked

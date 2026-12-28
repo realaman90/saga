@@ -212,6 +212,9 @@ enum DuplexEffort: String, CaseIterable {
   @Published private(set) var rememberTasks = false
   @Published private(set) var rememberStops = false
   @Published private(set) var rememberAsks = false
+  /// Saga keeps the words that worked, so it needn't ask a model for them again. They stay here, so
+  /// this doesn't wait for a yes as the memory that goes along with requests does.
+  @Published private(set) var learnsWords: Bool
   @Published private(set) var invisibleOnShare: Bool
   /// A little character may come by itself, for example while Saga is busy for long.
   @Published private(set) var charactersCome: Bool
@@ -221,6 +224,7 @@ enum DuplexEffort: String, CaseIterable {
   private static let tasksKey = "memory.completed.v1"
   private static let stopsKey = "memory.stopped.v1"
   private static let asksKey = "memory.asked.v1"
+  private static let wordsKey = "memory.words.v1"
   private static let invisibleKey = "invisibleOnShare"
   private static let charactersKey = "charactersCome"
   private static let passiveContextKey = "context.passiveOptIn.v1"
@@ -257,6 +261,7 @@ enum DuplexEffort: String, CaseIterable {
     chatGPTPlans: Bool = ChatGPTPlan.allowed
   ) {
     self.memory = memory
+    learnsWords = defaults.object(forKey: Self.wordsKey) as? Bool ?? true
     self.claudePlans = claudePlans
     self.chatGPTPlans = chatGPTPlans
     self.defaults = defaults
@@ -444,6 +449,11 @@ enum DuplexEffort: String, CaseIterable {
     } else {
       defaults.removeObject(forKey: Self.asksKey)
     }
+  }
+
+  func learnWords(_ on: Bool) {
+    learnsWords = on
+    defaults.set(on, forKey: Self.wordsKey)
   }
 
   func useTaskMemory(_ enabled: Bool) {

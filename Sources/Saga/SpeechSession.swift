@@ -86,7 +86,8 @@ import Foundation
         try check()
         guard current.contains(where: { $0.id == choice.model }) else { throw Stop.invalidModel }
       }
-      let request = try audio.upload(choice, credential: credential)
+      let request = try audio.upload(
+        choice, credential: credential, names: call ? [] : InstantWords.shared.names)
       let response = try await client.send(request, hasImage: false)
       guard let text = response["text"] as? String, response.providerSucceeded else {
         throw Stop.model

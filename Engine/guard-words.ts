@@ -374,12 +374,18 @@ const alone = `["“«'‘]?(?!${either(nothing)})[\\p{L}\\p{M}][\\p{L}\\p{M}\\p
 const told = new RegExp(`(?<![\\p{L}\\p{M}\\p{N}])(?:${either(passwords)} ${either(is)}\\s*:? ${alone}|${either(types)}(?: \\S+){0,2}? ${either(passwords)} ${alone}|${either({ hi: passwords.hi })} ${alone} ${either({ hi: [...is.hi, ...types.hi] })})\\s*(?:[,.;:!?।].*)?$`, "u");
 const secret = new RegExp([
 	`(?<![\\p{L}\\p{M}\\p{N}])(?:${either(passwords, codes)}${says}${value}|${owned}${says}${digits})`,
-	`(?<![\\p{L}\\p{N}.,-])(?:\\p{N}{3}[ -]?\\p{N}{1,5}|\\p{N}{2}(?:[ -]\\p{N}{2}){2,})(?: ${either(is)} ${owned}| ${owned}|(?: ${either(is)}(?: ${either(yours)})?| ${either(yours)})${between}{0,2}?[ -]${either(codes)})`,
+	`(?<![\\p{L}\\p{N}.,-])(?:\\p{N}{3}[ -]?\\p{N}{1,5}|\\p{N}{2}(?:[ -]\\p{N}{2}){2,15})(?: ${either(is)} ${owned}| ${owned}|(?: ${either(is)}(?: ${either(yours)})?| ${either(yours)})${between}{0,2}?[ -]${either(codes)})`,
 ].join("|"), "u");
 const nothings = new Set(nothing.sv.map(fold));
 /** "Too", "wrong", "forgotten": said about a password, and not one.
  * Only Swedish: the other rules know its word for a password, and "Toujours" could be one. */
 export const isNothing = (word: string) => nothings.has(fold(word));
+const everyNothing = new Set(Object.values(nothing).flat().map(fold));
+export const saysNothingAnywhere = (word: string) => everyNothing.has(fold(word));
+const passwordNames = `(?<![\\p{L}\\p{M}\\p{N}])${either(passwords)}`;
+const namedInside = new RegExp(passwordNames, "u"), namedAtEnd = new RegExp(passwordNames + "$", "u");
+/** The word for a password in one of these languages is in it, or at its end. */
+export const namesPassword = (text: string, atEnd = false) => (atEnd ? namedAtEnd : namedInside).test(fold(text));
 /** A sentence in one of these languages that tells a password or a code. */
 export function tellsSecret(text: string) {
 	const line = fold(text).replace(/\s+/gu, " ").trim();

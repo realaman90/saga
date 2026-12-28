@@ -196,7 +196,7 @@ enum ButtonPolicy {
   ) -> ButtonOffer? {
     let names = names.map(label).filter { !$0.isEmpty }
     guard let name = names.first,
-      names.allSatisfy({ $0.utf16.count <= 90 && !Sharing.sensitive($0) })
+      names.allSatisfy({ $0.utf16.count <= 90 && !Sharing.staysHere($0) })
     else { return nil }
     let kind: ButtonRole
     switch role {

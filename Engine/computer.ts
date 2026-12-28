@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { Halt, risky, safe } from "./safety.js";
+import { Halt, risky, safe, safeName } from "./safety.js";
 
 // The model supplies one operation, never a sequence of events. An offer
 // belongs to one native observation. It conveys no coordinates or AX handles.
@@ -30,7 +30,7 @@ const name = z
 	.trim()
 	.min(1)
 	.max(100)
-	.refine((v) => safe(v));
+	.refine((v) => safeName(v));
 const effect = z.enum([
 	"pointer",
 	"focus",

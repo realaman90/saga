@@ -5,8 +5,9 @@ import {
 	blankWindow, checkPrivateVisit, commandID, commandList, privateMode,
 	privateRules, withoutMode, type WindowCommands,
 } from "./browsing.js";
-import { checkVisit, conversationRules, meantApp, moreThanOpening, openingPhrase, recentTurns, requests, saidBefore, showRules, typedSite, visitRequest, wantsShowing } from "./conversation.js";
-import { actionRisk, memorable, plainLinks, risky, safe, safeWithoutLinks, Halt } from "./safety.js";
+import { asOpened, checkVisit, conversationRules, meantApp, moreThanOpening, openingFirst, openingPhrase, recentTurns, requests, saidBefore, showRules, typedSite, visitRequest, wantsShowing } from "./conversation.js";
+import { listed as known, soundsLike, wanted } from "./instant.js";
+import { actionRisk, memorable, plainLinks, risky, safe, safeName, safeWithoutLinks, Halt } from "./safety.js";
 import {
 	advisory,
 	onlyAsks,
@@ -155,7 +156,7 @@ const label = z
 	.trim()
 	.min(1)
 	.max(100)
-	.refine((s) => safe(s));
+	.refine((s) => safeName(s));
 const observation = z
 	.object({
 		turn: z.number().int().safe().positive(),
@@ -248,7 +249,7 @@ function readable(received: unknown) {
 	const list = (name: string, keep: (item: unknown) => boolean) => {
 		if (Array.isArray(view[name])) view[name] = (view[name] as unknown[]).filter(keep);
 	};
-	const fine = (item: unknown) => typeof item !== "string" || item.length > 100 || safe(item);
+	const fine = (item: unknown) => typeof item !== "string" || item.length > 100 || safeName(item);
 	const named = (field: string) => (item: unknown) => !item || typeof item !== "object" ||
 		fine((item as Record<string, unknown>)[field]) && fine((item as Record<string, unknown>).name);
 	list("controls", fine);
@@ -258,6 +259,11 @@ function readable(received: unknown) {
 	list("buttons", item => named("label")(item) &&
 		(typeof (item as { label?: unknown } | null)?.label !== "string" ||
 			actionRisk((item as { label: string }).label) !== "blocked"));
+	// The words of an earlier page. Its addresses lose their codes.
+	const page = view.snapshot as { title?: unknown; body?: unknown } | undefined;
+	if (page && typeof page === "object") view.snapshot = { ...page,
+		...(typeof page.title === "string" ? { title: plainLinks(page.title) } : {}),
+		...(typeof page.body === "string" ? { body: plainLinks(page.body) } : {}) };
 	// Whatever the Mac thought, these ask first.
 	if (Array.isArray(view.buttons)) view.buttons = view.buttons.map(item =>
 		typeof item?.label === "string" && item.review === false && actionRisk(item.label) === 2 &&
@@ -367,11 +373,42 @@ function validKeyChord(value: string) {
 const endable = new Set<string>(["press", "click", "clickAt", "dragAt", "type", "key", "gesture", "sheet"]);
 const endsPlan = (order: Instruction) => !order.remaining?.length && (order.nextActions?.at(-1) ?? order).finish === true;
 
+// What a step is about belongs in target. These are the other names models give it. Saga used to
+// refuse those, ask the same model again and again, and give up with nothing done.
+const inWords = ["text", "message", "content", "answer", "reply", "response", "question"];
+const onScreen = ["label", "text", "name", "control", "element", "id"];
+const inPlace = [...onScreen, "description"];
+const siteNames = ["url", "host", "site", "website", "address", "domain"];
+const targetNames = new Map<unknown, string[]>([
+	["reply", inWords], ["answer", inWords], ["stop", inWords],
+	["press", onScreen], ["click", onScreen], ["clickAt", inPlace], ["dragAt", inPlace],
+	["key", ["keys", "key", "chord", "shortcut"]],
+	["focus", ["app", "application", "name"]],
+	["visit", siteNames], ["canvas", siteNames],
+	["search", ["query", "q", "text"]],
+]);
+// Why the model chose the step. Nothing depends on it. Any other unknown name is still refused, so
+// a condition such as "onlyIf" can't get lost.
+const asides = ["reason", "reasoning", "rationale", "thought", "thoughts", "thinking", "explanation", "comment", "confidence"];
+function readTarget(step: Record<string, unknown>) {
+	for (const name of asides)
+		if (name in step && (step[name] === null || typeof step[name] !== "object")) delete step[name];
+	const names = (targetNames.get(step.op) ?? []).filter(name => name in step);
+	if (!names.length) return;
+	const said = [...new Set([step.target, ...names.map(name => step[name])].filter(value => value !== undefined && value !== null && value !== ""))];
+	// Two different ones say two things. Then the model is asked which.
+	if (said.length > 1 || said.some(value => typeof value !== "string")) return;
+	for (const name of names) delete step[name];
+	if (said.length) step.target = said[0];
+}
+
 // Models write the same plan in a few natural ways. Read those as the one
 // wording Saga documents. All checks on the resulting step still apply.
 function plainWording(step: Record<string, unknown>) {
+	readTarget(step);
 	// An answer ends the task by itself, and still needs its evidence.
-	if (step.finish === false && endable.has(String(step.op)) || step.op === "answer" && step.target) delete step.finish;
+	// Opening a website looks for itself whether there is more to do there.
+	if (step.op === "visit" || step.finish === false && endable.has(String(step.op)) || step.op === "answer" && step.target) delete step.finish;
 	if (step.op === "type" && step.text && typeof step.text === "string") {
 		// As in every other step, target then names the control. If it is not
 		// clear which of the words is the field, the model is asked again.
@@ -559,7 +596,7 @@ function decodeInstruction(output: string): Instruction {
 				: looksLikeSheet
 					? `invalid spreadsheet (${sheetIssue}); wrap as {"op":"sheet","sheet":{"title":"...","unit":"USD","sample":false,"columns":["Amount"],"rows":[["Item A",100],["Item B",50],["Total","sum",1,2]]}}`
 					: issue?.code === "unrecognized_keys" && "keys" in issue
-						? `unrecognized keys: ${(issue.keys as string[]).join(", ")}`
+						? `unrecognized keys: ${(issue.keys as string[]).join(", ")}. Leave them out. What the step is about goes in target`
 						: `invalid field ${path}`;
 		throw new Halt("invalid-instruction", hint);
 	}
@@ -1167,6 +1204,19 @@ export function lastPress({ view, last }: SagaFrame) {
 	return { ...receipt, effect: last.effect, label: last.label };
 }
 
+/** A listener gets names wrong more often than anything else, and only the model can tell. */
+function misheard(r: LiveRequest) {
+	if (r.input !== "voice") return;
+	const said = wanted(r.text, openingFirst(r.text)), near = soundsLike(r.text, openingFirst(r.text)), last = r.recentTurns?.at(-1);
+	const again = last?.outcome === "completed" && norm(last.request) === norm(r.text);
+	const parts = [
+		again && openingPhrase(r.text) && "They ask for the same again right after it was opened, so that was probably the wrong thing. Find out what else it can be, or ask.",
+		near.length ? `They said it out loud, and the listener may have written it wrong. Well-known websites that sound like it: ${near.join(", ")}. Visit that one, unless what is written is a well-known website itself, or you know one that sounds more like it.`
+			: !!said && !known(said.host) && `They said it out loud, and the listener may have written it wrong. If you don't know a website with this address, visit the well-known one that sounds like it.${said.glued ? ` They may have said "open ${said.host}".` : ""}`,
+	].filter(Boolean);
+	return parts.length ? parts.join(" ") : undefined;
+}
+
 export function taskData(frame: SagaFrame, suggestion?: string) {
 	const { goal: r, view, hint, history } = frame;
 	if (r.memoryWrite || currentView(r)) return JSON.stringify({ request: r.text, input:r.input });
@@ -1183,6 +1233,7 @@ export function taskData(frame: SagaFrame, suggestion?: string) {
 		memoryHint: firstHint(frame),
 		pastMethod: firstMethod(frame),
 		input: r.input,
+		misheard: view ? undefined : misheard(r),
 		previous: r.macApp || r.noExactMacApp || restoring || screenQuestion(r.text) ? undefined : r.previous,
 		recentTurns: r.macApp || restoring || screenQuestion(r.text) || !r.recentTurns?.length ||
 			scrollRequest(r.text)?.only ? undefined : r.recentTurns,
@@ -1532,7 +1583,7 @@ export async function runLive(asked: LiveRequest, d: LiveDeps, now = new Date())
 						steeringNotes.push(steering);
 						if (steeringNotes.length > 3) steeringNotes.shift();
 					}
-					if (!r.recoverable || !steering && !moreThanOpening(r.text, host)) return { type: "complete" };
+					if (!r.recoverable || !steering && !moreThanOpening(r.input === "voice" ? asOpened(r.text, host) : r.text, host)) return { type: "complete" };
 					// The site is open. What the person wants to do there comes next, with a fresh look.
 					visited.add(host);
 					toolless = false;

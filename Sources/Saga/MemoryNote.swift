@@ -45,7 +45,7 @@ struct MemoryFact: Equatable, Sendable {
   static func safeText(_ string: String) -> Bool {
     guard !string.isEmpty, string.utf16.count <= 350, Conversation.memorable(string),
       string == string.precomposedStringWithCompatibilityMapping,
-      string.firstMatch(of: sensitiveFormat) == nil
+      string.firstMatch(of: sensitiveFormat) == nil, !SaidDigits.hasNumber(string)
     else { return false }
     let text = normalized(string)
     return text.firstMatch(
@@ -68,8 +68,16 @@ struct MemoryFact: Equatable, Sendable {
       ) == nil
   }
 
+  /// "Door code" and "four eight two" are a code together.
+  static func holdsCode(_ parts: [String]) -> Bool {
+    parts.contains(where: SaidDigits.hasNumber)
+      || SaidDigits.hasCode(SaidDigits.inDigits(parts.joined(separator: " ")))
+  }
+
   init?(topic: String, value: String, alias: String? = nil, kind: Kind = .preference) {
-    guard Self.label(topic), Self.label(value), Self.useful(topic) else { return nil }
+    guard Self.label(topic), Self.label(value), Self.useful(topic),
+      !Self.holdsCode([topic, value, alias ?? ""])
+    else { return nil }
     if let alias {
       guard Self.label(alias), Self.useful(alias), Self.key(alias) != Self.key(topic) else {
         return nil
@@ -122,7 +130,7 @@ struct MemoryFact: Equatable, Sendable {
   // The planner extracts two spans only from a direct request to remember.
   // Validate independently of the generated JSON, even for an offline model.
   static func fromRequest(_ text: String, topic: String, value: String, kind: Kind) -> Self? {
-    guard wantsWrite(text), safeText(text), isClear(text),
+    guard wantsWrite(text), safeText(text), !SaidDigits.mayBeCode(text), isClear(text),
       let fact = Self(topic: topic, value: value, kind: kind),
       let a = text.range(of: topic, options: .caseInsensitive),
       let b = text.range(of: value, options: .caseInsensitive),

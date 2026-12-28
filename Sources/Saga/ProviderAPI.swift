@@ -470,7 +470,7 @@ struct ProviderAPI {
     for row in options {
       guard let key = row["key"], key.wholeMatch(of: /c[0-9]{1,2}/) != nil, labels[key] == nil,
         let value = row["description"], (1...100).contains(value.count),
-        !leaks(value), !Sharing.sensitive(value)
+        !leaks(value), !Sharing.staysHere(value)
       else { throw Stop.unsupported }
       labels[key] = value
     }
@@ -483,7 +483,7 @@ struct ProviderAPI {
     var labels = ["none": "No useful, unambiguous action here"]
     for row in options {
       guard let key = row["key"], let label = row["description"],
-        !(secret.map(label.contains) ?? false), !Sharing.sensitive(label), labels[key] == nil
+        !(secret.map(label.contains) ?? false), !Sharing.staysHere(label), labels[key] == nil
       else { throw Stop.unsupported }
       labels[key] = label
     }

@@ -11,7 +11,7 @@ Saga has no tracking, needs no account, and has no server of its own that sees w
 | A picture of the front window, or of the whole screen or all your screens when Saga needs more than that window | The same AI | When you ask something and while Saga works on it, unless you turned off **Let Saga see the screen** |
 | How loud or bright your Mac is set | The same AI | When you want that changed |
 | What fits from Saga’s memory: one note, or the steps that worked last time | The same AI | Only if you turned **Memory** on |
-| Parts of the windows you used before, as text: their names, addresses and words | The same AI | Only if you turned on **The windows you use** in **Settings → Memory** |
+| Parts of the windows you used before, as text: their names and words | The same AI | Only if you turned on **The windows you use** in **Settings → Memory** |
 | What you asked before, with the time, the app, the steps and how it went | The same AI | Only if you turned on **What you ask me** there, and you point back to it, like “the way I did it last time” |
 | What kind of pet you gave Saga to draw, like “a dog” | The same AI | When you ask something, once you gave it one |
 | Your request, the app in front, the names and places of its buttons and what Saga just did. If the helper reads pictures and Saga may see the screen, the front window too | The quick helper | Only if you chose one |
@@ -45,7 +45,8 @@ This is about pictures. If you ask Saga for something while a private window is 
 | Your keys and your ChatGPT sign-in | Your Mac’s Keychain | **Settings → Brain**. After you sign out of ChatGPT, the made-up number for this Mac and OpenAI’s number for your account stay |
 | Your account, if you made one: your email address and the sign-in | Your Mac’s Keychain | **Settings → Account** |
 | What you asked it to remember, and which app or website you mean when you keep asking for the same one or correct it | `~/Library/Application Support/Saga` | **Settings → Memory**. Remembering is off until you turn it on. Habits go after 90 days without use, the rest stays until you remove it |
-| The windows you use: their names, addresses, the words in them and the time | `~/Library/Application Support/Saga` | **Settings → Memory**. Off until you turn it on. Then it stays until you press **Forget** |
+| How you say things: words that opened or scrolled something before, so that they work without an AI the next time. Never what you say in a private window, and nothing that comes close to a password or a key | `~/Library/Application Support/Saga` | **Settings → Memory**. **Learn my words** is on from the start, and you can turn it off there. **Forget** takes out one. They go after 90 days without use |
+| The windows you use: their names, the words in them and the time. Of a link only the website | `~/Library/Application Support/Saga` | **Settings → Memory**. Off until you turn it on. Then it stays until you press **Forget** |
 | What you ask, what Saga did and if it worked | `~/Library/Application Support/Saga` | **Settings → Memory**. Off until you turn it on. Then it stays for up to 90 days |
 | Spreadsheets it made for you | `~/Library/Application Support/Saga/Workbooks` | Delete the files |
 | A picture of a diagram, when you ask Saga to save one | Your Desktop | Delete the file |

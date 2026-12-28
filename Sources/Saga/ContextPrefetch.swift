@@ -4,7 +4,6 @@ struct ActiveFocusBreadcrumb: Equatable, Sendable, Codable {
   let appBundle: String
   let appName: String
   let windowTitle: String
-  let urlOrPath: String
   let focusedName: String
   let focusedRole: String
   let focusedPath: String
@@ -82,7 +81,6 @@ final class ContextPrefetch: @unchecked Sendable {
     appBundle: String,
     appName: String,
     windowTitle: String,
-    urlOrPath: String = "",
     focusedName: String = "",
     focusedRole: String = "",
     focusedPath: String = "",
@@ -94,7 +92,6 @@ final class ContextPrefetch: @unchecked Sendable {
       appBundle: appBundle,
       appName: appName,
       windowTitle: windowTitle,
-      urlOrPath: urlOrPath,
       focusedName: focusedName,
       focusedRole: focusedRole,
       focusedPath: focusedPath,

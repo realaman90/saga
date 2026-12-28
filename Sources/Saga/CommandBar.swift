@@ -637,8 +637,8 @@ extension Writer: NSTextFieldDelegate {
           let talked = self.talk.isTalking(at: now)
           self.talk.hear(level, at: now)
           let prefs = Preferences.shared
-          if self.voice != nil, self.talk.isTalking(at: now),
-            prefs.memoryEnabled || prefs.passiveContextOptIn
+          if self.voice != nil || self.native != nil, self.talk.isTalking(at: now),
+            prefs.memoryEnabled || prefs.passiveContextOptIn || prefs.learnsWords
           {
             self.spokenPlace.speaking()
           }
@@ -787,6 +787,25 @@ extension Writer: NSTextFieldDelegate {
       handBackKeyboard()
     }
     showBar()
+  }
+  /// The X. Saga stays, out of the way: as its eyes in the notch, or unseen on a screen without one. The talk key, the
+  /// other keys and the Dock bring it back. Only Quit ends it.
+  @objc func putAway() {
+    endVoiceLog("hidden")
+    stopSession()
+    // Nothing stays on the screen, and nothing goes on looking at it.
+    overlayController.clear()
+    callsMade?.card.close()
+    asideTask?.cancel()
+    aside = nil
+    dismissMorePopover()
+    dismissLiveLauncher()
+    command.stringValue = ""
+    if dockedToHardwareNotch { return tuckNotch() }
+    // The mouse is still on it, and never leaves a window that isn't there.
+    hovering = false
+    closeButton.isHidden = true
+    win.orderOut(nil)
   }
   @objc func expandBar() {
     if isNotchTucked {

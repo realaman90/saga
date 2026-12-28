@@ -195,7 +195,7 @@ enum LocalOllama {
     var labels = ["none": review ? "No clear candidate" : "No unique exact match"]
     for row in options {
       guard let key = row["key"], key.wholeMatch(of: /c[0-9]{1,2}/) != nil, labels[key] == nil,
-        let value = row["description"], (1...100).contains(value.count), !Sharing.sensitive(value)
+        let value = row["description"], (1...100).contains(value.count), !Sharing.staysHere(value)
       else { throw Stop.unsupported }
       labels[key] = value
     }
@@ -215,7 +215,7 @@ enum LocalOllama {
     else { throw Stop.unsupported }
     var labels = ["none": "No useful, unambiguous action here"]
     for row in first.options {
-      guard let key = row["key"], let label = row["description"], !Sharing.sensitive(label),
+      guard let key = row["key"], let label = row["description"], !Sharing.staysHere(label),
         labels[key] == nil
       else { throw Stop.unsupported }
       labels[key] = label

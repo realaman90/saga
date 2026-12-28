@@ -58,7 +58,7 @@ import ApplicationServices
           guard ActionGuard.owns(item, pid),
             axValueOf(item, kAXRoleAttribute) as? String == kAXMenuItemRole,
             let title = axValueOf(item, kAXTitleAttribute) as? String,
-            title.utf16.count <= 64, allowing(title), !Sharing.sensitive(title),
+            title.utf16.count <= 64, allowing(title), !Sharing.staysHere(title),
             axValueOf(item, kAXEnabledAttribute) as? Bool == true,
             axValueOf(item, "AXHidden") as? Bool != true,
             let parent = child(item, kAXParentAttribute), CFEqual(parent, menu),

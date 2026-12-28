@@ -636,6 +636,12 @@ enum GuardWords {
   /// "Too", "wrong", "forgotten": said about a password, and not one.
   /// Only Swedish: the other rules know its word for a password, and "Toujours" could be one.
   static func isNothing(_ word: String) -> Bool { nothings.contains(fold(word)) }
+  static func isNothingAnywhere(_ word: String) -> Bool { everyNothing.contains(fold(word)) }
+  /// The word for a password in one of these languages is in it, or at its end.
+  static func namesPassword(_ text: String, atEnd: Bool = false) -> Bool {
+    let line = fold(text)
+    return (atEnd ? namedAtEnd : namedInside).firstMatch(in: line, range: NSRange(line.startIndex..., in: line)) != nil
+  }
 
   /// The label of a password box, whole: "Mot de passe", "Bekräfta lösenord".
   static func field(_ text: String) -> Bool { !languages(ofField: text).isEmpty }
@@ -797,6 +803,10 @@ enum GuardWords {
     Set(lines.map { split($0).joined(separator: " ") })
   }
   private static let nothings = Set(nothing["sv"]!.map(fold))
+  private static let everyNothing = Set(nothing.values.joined().map(fold))
+  private static let passwordNames = #"(?<![\p{L}\p{M}\p{N}])"# + either(passwords)
+  private static let namedInside = try! NSRegularExpression(pattern: passwordNames)
+  private static let namedAtEnd = try! NSRegularExpression(pattern: passwordNames + "$")
   private static let smallWords = small.mapValues { Set($0.map(fold)) }
 
   private static func either(_ lists: Lists...) -> String {
@@ -828,7 +838,7 @@ enum GuardWords {
     let told =
       #"(?<![\p{L}\p{M}\p{N}])(?:\#(either(passwords, codes))\#(says)\#(value)|\#(owned)\#(says)\#(digits))"#
     let sent =
-      #"(?<![\p{L}\p{N}.,-])(?:\p{N}{3}[ -]?\p{N}{1,5}|\p{N}{2}(?:[ -]\p{N}{2}){2,})(?: \#(either(`is`)) \#(owned)| \#(owned)|(?: \#(either(`is`))(?: \#(either(yours)))?| \#(either(yours)))\#(between){0,2}?[ -]\#(either(codes)))"#
+      #"(?<![\p{L}\p{N}.,-])(?:\p{N}{3}[ -]?\p{N}{1,5}|\p{N}{2}(?:[ -]\p{N}{2}){2,15})(?: \#(either(`is`)) \#(owned)| \#(owned)|(?: \#(either(`is`))(?: \#(either(yours)))?| \#(either(yours)))\#(between){0,2}?[ -]\#(either(codes)))"#
     return try! NSRegularExpression(pattern: told + "|" + sent)
   }()
 }

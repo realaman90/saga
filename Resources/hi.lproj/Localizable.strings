@@ -113,6 +113,7 @@
 "Any Model · Text-Only Live" = "कोई भी मॉडल · Live, सिर्फ़ टेक्स्ट";
 "Anything" = "कुछ भी";
 "Arranging…" = "विंडो एक-दूसरे के साथ लगाई जा रही हैं…";
+"As soon as you log in, I’m ready in the background." = "आपके लॉग इन करते ही Saga बैकग्राउंड में तैयार है।";
 "Ask" = "पूछें";
 "Ask %@, %@" = "पूछें: %@, %@";
 "Ask again" = "फिर पूछें";
@@ -221,7 +222,6 @@
 "Clicking…" = "क्लिक हो रहा है…";
 "Close" = "बंद करें";
 "Close guide" = "गाइड बंद करें";
-"Close Saga" = "Saga बंद करें";
 "Closed a section" = "एक हिस्सा बंद किया";
 "Cloudflare account ID" = "Cloudflare का Account ID";
 "comes with the brain" = "दिमाग़ के साथ ही आएगा";
@@ -359,12 +359,14 @@
 "Hi, I’m Saga." = "नमस्ते, मैं Saga हूँ।";
 "Hide from screen share" = "स्क्रीन शेयर में छिपाएँ";
 "Hide it from screen share" = "स्क्रीन शेयर में Saga को छिपाएँ";
+"Hide Saga" = "Saga को छिपाएँ";
 "High" = "ज़्यादा";
 "Hold %@ to answer, or choose below." = "जवाब देने के लिए %@ दबाए रखें, या नीचे से चुनें।";
 "Hold %@ to talk" = "बोलने के लिए %@ दबाए रखें";
 "Hold left ⌘ to talk" = "बोलने के लिए बायाँ ⌘ दबाए रखें";
 "Hold right ⌘ to talk" = "बोलने के लिए दायाँ ⌘ दबाए रखें";
 "How long it thinks" = "कितनी देर सोचे";
+"How you say things" = "आप बातें कैसे कहते हैं";
 "I already know something about that, or it just changed. Close this and take a look." = "इसके बारे में मुझे पहले से कुछ पता है, या यह अभी-अभी बदला है। इसे बंद करके देख लें।";
 "I answered" = "मैंने जवाब दिया";
 "I answered on your screen." = "मैंने आपकी स्क्रीन पर जवाब दिया।";
@@ -542,8 +544,10 @@
 "I’m not remembering anything" = "अभी कुछ याद नहीं रखा जा रहा";
 "I’m not sure the last step worked. Have a look." = "पिछला स्टेप हुआ या नहीं, यह पक्का नहीं है। एक बार देख लें।";
 "I’m not sure which website you mean. Say its address, like “chess.com”." = "कौन-सी वेबसाइट चाहिए, यह पक्का नहीं है। उसका पता बताएँ, जैसे “chess.com”।";
+"I’m only here after you open me." = "Saga तभी चालू है, जब आप इसे खोलें।";
 "I’m still learning %lld things from what you open." = "आपकी खोली चीज़ों से %lld बातें सीखना अभी जारी है।";
 "I’m still learning 1 thing from what you open." = "आपकी खोली चीज़ों से 1 बात सीखना अभी जारी है।";
+"I’m switched off in System Settings. The switch takes you there." = "सिस्टम सेटिंग में Saga का अपने-आप शुरू होना बंद है। यह स्विच आपको वहाँ ले जाएगा।";
 "Join" = "जुड़ें";
 "Joining…" = "जोड़ा जा रहा है…";
 "Just the name of the site, not its address." = "बस साइट का नाम, उसका पता नहीं।";
@@ -570,6 +574,7 @@
 "Last time" = "पिछली बार";
 "Lately" = "इन दिनों";
 "Later" = "बाद में";
+"Learn my words" = "मेरे शब्द सीखो";
 "Leaving full screen…" = "फ़ुल स्क्रीन बंद हो रही है…";
 "left" = "बायाँ";
 "Left full screen" = "फ़ुल स्क्रीन बंद की";
@@ -912,6 +917,7 @@
 "Start Native Live from the microphone and choose to share the front window. For a custom task model, choose one that accepts images." = "माइक्रोफ़ोन बटन से Native Live शुरू करें और सामने की विंडो शेयर करना चुनें। अपना टास्क मॉडल चुनना हो, तो ऐसा चुनें जो तस्वीरें देख सके।";
 "Start or stop listening" = "सुनना शुरू या बंद करें";
 "Start Saga Live" = "Saga Live शुरू करें";
+"Start Saga with the Mac" = "Mac के साथ Saga भी शुरू हो";
 "Start voice + share front window" = "आवाज़ शुरू करें + सामने की विंडो शेयर";
 "Start voice only" = "सिर्फ़ आवाज़ शुरू करें";
 "Starting Live…" = "Live शुरू हो रहा है…";
@@ -1019,7 +1025,7 @@
 "The windows you use are off now, because your yes was for somebody else. Turn them on again if you like." = "आपकी विंडो नोट करना अब बंद है, क्योंकि आपकी हाँ किसी और के लिए थी। चाहें तो इसे फिर चालू करें।";
 "The windows you use show up here, with the time." = "आपकी विंडो यहाँ दिखेंगी, और उनका समय भी।";
 "The windows you use stay off. Turn them on again if you like." = "आपकी विंडो नोट करना बंद ही रहेगा। चाहें तो इसे फिर चालू करें।";
-"Their names and addresses, the words in them and the time. Never a picture. Kept until you press Forget." = "उनके नाम और पते, उनमें लिखे शब्द और समय। तस्वीर कभी नहीं। “भूल जाएँ” दबाने तक ये नोट्स रहते हैं।";
+"Their names, the words in them and the time. Never a picture, and of a link only the website. Kept until you press Forget." = "उनके नाम, उनमें लिखे शब्द और समय। तस्वीर कभी नहीं, और किसी लिंक की सिर्फ़ वेबसाइट। “भूल जाएँ” दबाने तक ये नोट्स रहते हैं।";
 "Then %@ thinks too, and doesn’t get what I remember about you." = "फिर सोचना भी %@ के ज़िम्मे होगा, पर आपके बारे में मेरी यादें उसे नहीं मिलतीं।";
 "Then I’ll stop talking out loud" = "फिर मेरा बोलना बंद हो जाएगा";
 "Then nobody thinks for me, until you sign in again or pick another brain." = "फिर मेरे लिए सोचने वाला कोई नहीं होगा, जब तक आप दोबारा साइन इन न करें या कोई और दिमाग़ न चुनें।";
@@ -1154,6 +1160,7 @@
 "When you ask me something, I look at your screen, and whoever thinks for me gets the picture. You can turn that off in Settings." = "जब आप मुझसे कुछ कहते हैं, तो मुझे आपकी स्क्रीन दिखती है, और उसकी तस्वीर मेरे लिए सोचने वाले को जाती है। इसे सेटिंग में बंद किया जा सकता है।";
 "When you say %@, you mean %@." = "आप %@ कहें, तो मतलब %@ है।";
 "When you start, %@ hears you until you stop." = "आपके शुरू करने से बंद करने तक आपकी आवाज़ %@ को जाती है।";
+"When your words have worked once or twice, I do it right away. They stay on this Mac." = "जब आपके शब्द एक-दो बार काम कर जाएँ, तो वह काम तुरंत हो जाता है। वे इसी Mac पर रहते हैं।";
 "Where do I get one?" = "यह कहाँ मिलेगी?";
 "Which app should I skip?" = "किस ऐप को स्किप करूँ?";
 "while we talk" = "बातचीत के दौरान";
@@ -1248,5 +1255,11 @@
 "Zoomed out one step." = "एक स्टेप ज़ूम आउट किया।";
 "Zoomed out to %@%%." = "ज़ूम आउट करके %@%% किया।";
 "“%@”" = "“%@”";
+"“%@” is %@." = "“%@” मतलब %@.";
+"“%@” opens %@." = "“%@” से %@ खुलता है।";
+"“%@” opens what you name." = "“%@” वही खोलता है जिसका आप नाम लें।";
+"“%@” scrolls down." = "“%@” से पेज नीचे जाता है।";
+"“%@” scrolls up." = "“%@” से पेज ऊपर जाता है।";
+"“%@” works right away." = "“%@” तुरंत काम करता है।";
 "⌃ Control" = "⌃ कंट्रोल";
 "⌥ Option" = "⌥ ऑप्शन";

@@ -89,7 +89,8 @@ struct DecisionBudget {
   private let chatGPT: ChatGPTAnswering?
   private let claudeHelper: ClaudeAnswering?
   private let quickModel: String
-  private let revision: Int
+  let revision: Int
+  var isCurrent: Bool { preferences.revision == revision }
   private let sharingOverride: Bool?
   private let sharing: Bool
   private let decisionBudget: DecisionBudget
@@ -106,6 +107,8 @@ struct DecisionBudget {
   var remembers: Bool {
     preferences.taskMemoryAllowed || (preferences.passiveContextOptIn && !preferences.nativePreset)
   }
+  var learnsWords: Bool { preferences.learnsWords && !privately }
+  var wordMemory: MemoryStore { preferences.memory }
   var invisibleOnShare: Bool { preferences.invisibleOnShare }
   private var planner: ProviderAPI?
   private var helper: ProviderAPI?
@@ -735,7 +738,7 @@ struct DecisionBudget {
     }
     guard !IsSecureEventInputEnabled(), !candidate.promptBlock.isEmpty,
       candidate.tokenEstimate <= ContextPrefetch.defaultMaxTokens,
-      let sanitized = PrivacyFilter.sanitizeText(candidate.promptBlock, maxLength: 1400),
+      let sanitized = PrivacyFilter.sanitizeText(PublicHomepage.withoutKeys(candidate.promptBlock), maxLength: 1400),
       ContextPrefetch.estimateTokens(sanitized) <= ContextPrefetch.defaultMaxTokens
     else { return nil }
     return sanitized

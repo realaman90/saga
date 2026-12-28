@@ -66,6 +66,12 @@ extension NativeChecks {
     try empty.connect()
     try await draw("know-off", pages(empty, .know), size: size)
     try await draw("today-off", pages(empty, .today), size: size)
+    // Words that worked, for somebody who has the rest of the memory off.
+    try await empty.prefs.memory.keepWordings(Self.wordings)
+    await empty.book.reload()
+    try await draw("know-words", pages(empty, .know), size: size)
+    try await empty.prefs.memory.clear()
+    await empty.book.reload()
     empty.prefs.useMemory(true)
     try await draw("know-empty", pages(empty, .know), size: size)
     empty.book.noteWindows(true)
@@ -135,6 +141,12 @@ extension NativeChecks {
     print("Notebook pictures are in \(folder.path)")
   }
 
+  static let wordings = [
+    #"{"kind":"way","say":"hop over to *"}"#,
+    #"{"kind":"name","say":"the daily fern","action":{"do":"site","host":"dailyfern.com"}}"#,
+    #"{"kind":"line","say":"glide a tad lower","action":{"do":"key","name":"scrollDown"},"times":2}"#,
+  ].compactMap(LearnedWording.init)
+
   @MainActor private static func fill(_ shelf: Shelf) async throws {
     let prefs = shelf.prefs
     prefs.useMemory(true)
@@ -151,6 +163,7 @@ extension NativeChecks {
         MemoryEvidence.verified(
           text, last: nil, name: "Lanternfold", kind: .app, privateWindow: false, task: UUID())!)
     }
+    try await prefs.memory.keepWordings(wordings)
     shelf.book.noteWindows(true)
     let start = shelf.calendar.startOfDay(for: shelf.now)
     for (hours, title, app, bundle) in [
