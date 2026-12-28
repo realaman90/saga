@@ -746,7 +746,7 @@ extension Writer {
         let isStart = call.ticket == "start"
         let hasRun = owner.run != nil
         let hasQueued = queued != nil
-        let freshInstruction = call.instruction.trimmingCharacters(in: .whitespacesAndNewlines)
+        let freshInstruction = PublicHomepage.withoutKeys(call.instruction).trimmingCharacters(in: .whitespacesAndNewlines)
         if isStart && hasRun && !freshInstruction.isEmpty && !Sharing.sensitive(freshInstruction) {
           recentMidTaskCommand = (freshInstruction, .now)
           owner.lastOperator?.steer(freshInstruction)
@@ -830,7 +830,7 @@ extension Writer {
         owner.stopSession()
         return
       }
-      let fallback = call.instruction.trimmingCharacters(in: .whitespacesAndNewlines)
+      let fallback = PublicHomepage.withoutKeys(call.instruction).trimmingCharacters(in: .whitespacesAndNewlines)
       let requestText = spoken ?? (
         !fallback.isEmpty && fallback.utf16.count <= 500 && !Sharing.sensitive(fallback)
           ? fallback : nil
@@ -848,6 +848,7 @@ extension Writer {
       next.updateView(viewStatus)
       recentMidTaskCommand = nil
       turn = next
+      if owner.spokenPlace.wasPrivate(lately: 20) { owner.spokePrivately = true }
       owner.live(text, followup: true, turn: next)
     }
   }

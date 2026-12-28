@@ -146,6 +146,12 @@ final class FixtureTransport: Transport {
       try await levelsLive()
       return
     }
+    if CommandLine.arguments.contains("--instant") {
+      try instantRulesChecks()
+      try await instantWordsChecks()
+      print("PASS instant")
+      return
+    }
     if CommandLine.arguments.contains("--levels") {
       try levelChecks()
       return
@@ -186,6 +192,7 @@ final class FixtureTransport: Transport {
       return
     }
     if CommandLine.arguments.contains("--accounts") {
+      try await startsWithMacChecks()
       try await newVersionChecks()
       try await accountChecks()
       return
@@ -203,6 +210,10 @@ final class FixtureTransport: Transport {
       try guardWordChecks()
       try languageChecks()
       try fitChecks()
+      return
+    }
+    if CommandLine.arguments.contains("--notch") {
+      try await notchFaceChecks()
       return
     }
     if CommandLine.arguments.contains("--claude") {
@@ -293,6 +304,7 @@ final class FixtureTransport: Transport {
     try permissionGuide()
     try settingsReopen()
     try await releaseEmailChecks()
+    try await startsWithMacChecks()
     try await newVersionChecks()
     try await accountChecks()
     try await accessHints(preview: CommandLine.arguments.contains("--preview"))
@@ -324,6 +336,7 @@ final class FixtureTransport: Transport {
     try await notebookChecks()
     try await wave2IntegrationChecks()
     try instantRulesChecks()
+    try await instantWordsChecks()
     try levelChecks()
     try visionCacheChecks()
     try axTreeCacheChecks()

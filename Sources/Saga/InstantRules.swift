@@ -25,6 +25,8 @@ enum InstantShortcut: String, Equatable, CaseIterable, Sendable {
   case zoomIn
   case zoomOut
   case resetZoom
+  case back
+  case forward
 
   /// Standard macOS keyboard chord (for key-based shortcuts), nil for wheel scrolls.
   var chord: String? {
@@ -45,6 +47,9 @@ enum InstantShortcut: String, Equatable, CaseIterable, Sendable {
     case .zoomIn: return "command+="
     case .zoomOut: return "command+-"
     case .resetZoom: return "command+0"
+    // Not command+[. On many keyboards that is no single key.
+    case .back: return "command+left"
+    case .forward: return "command+right"
     }
   }
 
@@ -62,6 +67,9 @@ enum InstantShortcut: String, Equatable, CaseIterable, Sendable {
   var isPageScroll: Bool {
     self == .pageDown || self == .pageUp
   }
+
+  /// Where it is said, or what Saga did just before, decides whether these keys are the right ones.
+  var dependsOnMore: Bool { [.undo, .redo, .newTab, .closeTab, .reload].contains(self) }
 
   /// macOS virtual key code for non-printing navigation keys (Page Down = 121, Page Up = 116).
   var nonPrintingKeyCode: CGKeyCode? {

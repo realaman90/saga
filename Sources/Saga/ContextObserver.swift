@@ -144,11 +144,8 @@ import Foundation
     }
 
     let focus = extractFocusedBreadcrumb(appRoot: appRoot)
-    let rawDoc = axValueOf(window, kAXDocumentAttribute)
-    let rawURL = (rawDoc as? URL)?.absoluteString ?? (rawDoc as? String) ?? ""
-    let cleanURL = PrivacyFilter.sanitizeURLOrPath(rawURL) ?? ""
     let rawBody = extractLightweightText(from: window, pid: app.processIdentifier)
-    guard let cleanBody = PrivacyFilter.sanitizeText(rawBody, maxLength: 6_000) else {
+    guard let cleanBody = PrivacyFilter.noteText(rawBody, maxLength: 6_000) else {
       return
     }
     guard isEnabled, !IsSecureEventInputEnabled() else { return }
@@ -163,7 +160,6 @@ import Foundation
         bundleID: bundleID,
         appName: appName,
         windowTitle: windowTitle,
-        urlOrPath: cleanURL,
         focusedName: focus.name,
         focusedRole: focus.role,
         focusedPath: focus.path,
@@ -182,7 +178,6 @@ import Foundation
     bundleID: String,
     appName: String,
     windowTitle: String,
-    urlOrPath: String = "",
     focusedName: String = "",
     focusedRole: String = "",
     focusedPath: String = "",
@@ -202,22 +197,21 @@ import Foundation
       prefetch.updateActiveFocus(nil)
       return nil
     }
-    guard let cleanBody = PrivacyFilter.sanitizeText(body, maxLength: 6_000) else {
+    guard let cleanBody = PrivacyFilter.noteText(body, maxLength: 6_000) else {
       return nil
     }
-    let cleanURL = urlOrPath.isEmpty ? "" : (PrivacyFilter.sanitizeURLOrPath(urlOrPath) ?? "")
+    let cleanTitle = PrivacyFilter.noteText(windowTitle, maxLength: 320) ?? ""
     let cleanFocusedName = focusedName.isEmpty
-      ? "" : (PrivacyFilter.sanitizeText(focusedName, maxLength: 240) ?? "")
+      ? "" : (PrivacyFilter.noteText(focusedName, maxLength: 240) ?? "")
     let cleanFocusedRole = focusedRole.isEmpty
       ? "" : (PrivacyFilter.sanitizeText(focusedRole, maxLength: 120) ?? "")
     let cleanFocusedPath = focusedPath.isEmpty
-      ? "" : (PrivacyFilter.sanitizeText(focusedPath, maxLength: 400) ?? "")
+      ? "" : (PrivacyFilter.noteText(focusedPath, maxLength: 400) ?? "")
 
     let snapshot = ContextSnapshot(
       appBundle: bundleID,
       appName: appName,
-      windowTitle: windowTitle,
-      urlOrPath: cleanURL,
+      windowTitle: cleanTitle,
       focusedName: cleanFocusedName,
       focusedRole: cleanFocusedRole,
       focusedPath: cleanFocusedPath,
@@ -238,7 +232,6 @@ import Foundation
       appBundle: snapshot.appBundle,
       appName: snapshot.appName,
       windowTitle: snapshot.windowTitle,
-      urlOrPath: snapshot.urlOrPath,
       focusedName: snapshot.focusedName,
       focusedRole: snapshot.focusedRole,
       focusedPath: snapshot.focusedPath,
@@ -246,7 +239,7 @@ import Foundation
       now: timestamp
     )
     prefetch.triggerSpeculativePrefetch(
-      query: windowTitle,
+      query: cleanTitle,
       activeAppBundle: snapshot.appBundle,
       activeWindowTitle: snapshot.windowTitle,
       excludedBundleIDs: excludedBundleIDs

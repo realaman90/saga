@@ -274,6 +274,9 @@ struct WindowSurface: Equatable {
     fileprivate(set) var element: AXUIElement? = nil
 
     var manyLines: Bool { role == kAXTextAreaRole as String }
+    var takesText: Bool {
+      [kAXTextFieldRole, kAXTextAreaRole, kAXComboBoxRole].contains(role ?? "")
+    }
     /// In a terminal Return runs the command, whatever else is held.
     var terminal: Bool {
       let apps = [
@@ -335,10 +338,16 @@ struct WindowSurface: Equatable {
   }
 
   /// The words of each line. The Mac, Windows and the web each have their own mark for a new one.
+  /// Without what isn't text. In a terminal the character U+0003 is Control-C.
   nonisolated static func lines(_ text: String) -> [String] {
     text.replacingOccurrences(of: "\r\n", with: "\n")
       .split(omittingEmptySubsequences: false) { "\n\r\u{2028}\u{2029}".contains($0) }
-      .map(String.init)
+      .map { line in
+        var clean = String.UnicodeScalarView()
+        clean.append(
+          contentsOf: line.unicodeScalars.filter { $0 == "\t" || $0.properties.generalCategory != .control })
+        return String(clean)
+      }
   }
 
   static func unicode(_ text: String, pid: pid_t) async throws {

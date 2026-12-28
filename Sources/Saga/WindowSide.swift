@@ -29,8 +29,8 @@ private let sideLog = Logger(subsystem: "com.realaman90.saga", category: "eyes")
     let browser = isBrowser(app)
     let started = ContinuousClock.now
     let answer = PrivateSign.look(
-      in: window, pid: app.processIdentifier, browser: browser, parts: browser ? 1500 : 120,
-      patience: 0.15, until: end)
+      in: window, pid: app.processIdentifier, browser: browser, name: app.localizedName,
+      parts: browser ? 1500 : 120, patience: 0.15, until: end)
     if browser { return judge(answer, about: window, of: app, strictly: strictly, started: started) }
     switch answer {
     case .sign: return .hidden
@@ -66,6 +66,7 @@ private let sideLog = Logger(subsystem: "com.realaman90.saga", category: "eyes")
     }
     let held = Held(window: window)
     let pid = app.processIdentifier
+    let name = app.localizedName
     let look = Task { @MainActor in
       let start = ContinuousClock.now
       let end = start + .milliseconds(2500)
@@ -77,7 +78,8 @@ private let sideLog = Logger(subsystem: "com.realaman90.saga", category: "eyes")
         let started = ContinuousClock.now
         let answer = await Task.detached(priority: .userInitiated) {
           PrivateSign.look(
-            in: held.window, pid: pid, browser: true, parts: 6000, patience: 0.8, until: end)
+            in: held.window, pid: pid, browser: true, name: name, parts: 6000, patience: 0.8,
+            until: end)
         }.value
         side = judge(answer, about: held.window, of: app, started: started)
         if answer == .gone { break }
@@ -203,7 +205,8 @@ private let sideLog = Logger(subsystem: "com.realaman90.saga", category: "eyes")
   }
 }
 
-/// Looks through a window's toolbar for the sign of a private window. It never reads the page.
+/// Looks at a window's name and through its toolbar for the sign of a private window. It never reads
+/// the page. A small window that a private page opened has no buttons, only the name.
 enum PrivateSign {
   enum Answer: Equatable, Sendable {
     case sign
@@ -216,8 +219,21 @@ enum PrivateSign {
     case gone
   }
 
+  /// A bookmarks bar can have hundreds of names, so the quick questions come first.
+  private static func isSign(_ words: String, browser: Bool) -> Bool {
+    if browser, PrivateWords.isLabel(words) { return true }
+    let small = words.lowercased()
+    guard small.contains("cognito") || small.contains("private") else {
+      return !browser && PrivacyFilter.isPrivateWindowTitle(words)
+    }
+    // A button that opens a private window doesn't make this one private.
+    return BrowsingMode.indicator(words)
+      || PrivacyFilter.isPrivateWindowTitle(words) && !BrowsingMode.privateCommand(words)
+        && !PrivateWords.opens(words)
+  }
+
   static func look(
-    in window: AXUIElement, pid: pid_t, browser: Bool, parts: Int, patience: Float,
+    in window: AXUIElement, pid: pid_t, browser: Bool, name: String?, parts: Int, patience: Float,
     until end: ContinuousClock.Instant
   ) -> Answer {
     var left = parts
@@ -289,7 +305,10 @@ enum PrivateSign {
         kAXTitleAttribute, kAXDescriptionAttribute, kAXHelpAttribute, kAXPlaceholderValueAttribute,
       ]
       guard
-        let found = ask(node, [kAXRoleAttribute, "AXHidden", "AXVisible"] + (inToolbar ? labels : []))
+        let found = ask(
+          node,
+          [kAXRoleAttribute, "AXHidden", "AXVisible"]
+            + (inToolbar ? labels : browser && depth == 0 ? [kAXTitleAttribute] : []))
       else { return false }
       guard let role = found[0] as? String else {
         if slow { return false }
@@ -303,18 +322,23 @@ enum PrivateSign {
       {
         return false
       }
+      if browser, depth == 0, let title = found[3] as? String,
+        PrivacyFilter.browserSaysPrivate(title, browser: name) == true
+      {
+        return true
+      }
+      if browser, role == kAXToolbarRole,
+        let names = ask(node, [kAXTitleAttribute, kAXDescriptionAttribute]),
+        names.contains(where: { ($0 as? String).map(PrivateWords.isBookmarks) ?? false })
+      {
+        return false
+      }
       if inToolbar {
         var words = found.dropFirst(3).compactMap { $0 as? String }
         if role == kAXStaticTextRole, let value = ask(node, [kAXValueAttribute])?[0] as? String {
           words.append(value)
         }
-        // A button that opens a private window doesn't make this one private.
-        if words.contains(where: {
-          BrowsingMode.indicator($0)
-            || PrivacyFilter.isPrivateWindowTitle($0) && !BrowsingMode.privateCommand($0)
-        }) {
-          return true
-        }
+        if words.contains(where: { isSign($0, browser: browser) }) { return true }
         if words.contains(where: { !$0.isEmpty }) { named += 1 }
       }
       guard

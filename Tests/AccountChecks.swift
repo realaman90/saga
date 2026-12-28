@@ -241,6 +241,29 @@ extension NativeChecks {
     hello(stand.make()).greet { after.append("again") }
     try require(after == ["off", "new", "again"] && shown == 4)
 
+    // Started with the Mac it asks nothing, until somebody opens it. Then hello comes first.
+    kept.removeObject(forKey: Welcome.seen)
+    welcome = hello(stand.make())
+    let quiet = Setup(welcome: welcome)
+    quiet.startSetup(quietly: true)
+    try await Task.sleep(for: .milliseconds(50))
+    try require(welcome.window == nil && !welcome.comesFirst() && shown == 4 && !seen())
+    quiet.show()
+    await settle { welcome.window != nil }
+    try require(shown == 5 && quiet.wanted != nil && !quiet.window.isVisible)
+    welcome.window?.delegate = nil
+    welcome.window?.close()
+    // Asking for the permissions first makes no difference.
+    welcome = hello(stand.make())
+    let asked = Setup(welcome: welcome)
+    asked.startSetup(quietly: true)
+    asked.showGuide()
+    await settle { welcome.window != nil }
+    try require(shown == 6 && asked.wanted != nil && !asked.waits)
+    welcome.window?.delegate = nil
+    welcome.window?.close()
+    shown = 4
+
     // Signing up in it, and then going on.
     kept.removeObject(forKey: Welcome.seen)
     after = []

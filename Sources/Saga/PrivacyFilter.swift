@@ -73,11 +73,6 @@ enum PrivacyFilter {
     /\b\d{3}-\d{2}-\d{4}\b/,
   ]
 
-  private static let sensitivePathSegments: Set<String> = [
-    ".ssh", ".aws", ".gnupg", "keychains", ".env", ".env.local",
-    ".env.production", "id_rsa", "id_ed25519", "credentials", "secrets",
-  ]
-
   static func isExcludedBundle(_ bundleID: String, customExcluded: [String] = []) -> Bool {
     let cleaned = bundleID.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
     guard !cleaned.isEmpty else { return true }
@@ -92,6 +87,11 @@ enum PrivacyFilter {
   }
 
   static func isPrivateWindowTitle(_ title: String) -> Bool {
+    saysPrivate(title) || PrivateWords.end(title, browser: nil)
+  }
+
+  /// In English, anywhere in the name.
+  private static func saysPrivate(_ title: String) -> Bool {
     let trimmed = title.trimmingCharacters(in: .whitespacesAndNewlines)
     guard !trimmed.isEmpty else { return false }
     if BrowsingMode.indicator(trimmed) { return true }
@@ -101,7 +101,8 @@ enum PrivacyFilter {
   /// A browser puts its own name and the private sign after the name of the page. Nil when only the
   /// page is about private browsing, such as a search for "incognito": then the toolbar tells.
   static func browserSaysPrivate(_ title: String, browser: String?) -> Bool? {
-    guard isPrivateWindowTitle(title) else { return false }
+    if PrivateWords.end(title, browser: browser) { return true }
+    guard saysPrivate(title) else { return false }
     // Between brackets at the very end it is always the browser that says so.
     if title.firstMatch(
       of: /(?i)[(\[]\s*(?:in[ -]?cognito|inprivate|private(?: browsing| window| mode)?)\s*[)\]]\s*$/) != nil
@@ -113,7 +114,7 @@ enum PrivacyFilter {
       let own = browser.map { !$0.isEmpty && title.localizedCaseInsensitiveContains($0) } ?? true
       return own || BrowsingMode.indicator(title) ? true : nil
     }
-    return isPrivateWindowTitle("- " + last) ? true : nil
+    return saysPrivate("- " + last) ? true : nil
   }
 
   static func containsCredentialPattern(_ text: String) -> Bool {
@@ -146,14 +147,14 @@ enum PrivacyFilter {
     guard looked || !isPrivateWindowTitle(windowTitle) else { return false }
     if !windowTitle.isEmpty {
       // "Reset your password" in a title is only a page. It still never goes into memory.
-      guard !(forTask ? Sharing.sensitive(windowTitle) : Sharing.personal(windowTitle))
+      guard !Sharing.sensitive(windowTitle), forTask || !Sharing.personal(windowTitle)
       else { return false }
       guard !containsCredentialPattern(windowTitle) else { return false }
     }
     return true
   }
 
-  // Hard-rejects empty text, `Sharing.personal` content, or credential/token
+  // Hard-rejects empty text, real secrets, `Sharing.personal` content, or credential/token
   // patterns by returning `nil`. With `forTask`, words about passwords may stay
   // and only real secrets are rejected. Otherwise strips control characters, normalizes
   // whitespace, and bounds length safely.
@@ -189,39 +190,92 @@ enum PrivacyFilter {
       .trimmingCharacters(in: .whitespacesAndNewlines)
 
     guard !cleaned.isEmpty else { return nil }
-    guard !(forTask ? Sharing.sensitive(cleaned) : Sharing.personal(cleaned)) else { return nil }
+    guard !Sharing.sensitive(cleaned), forTask || !Sharing.personal(cleaned) else { return nil }
     guard !containsCredentialPattern(cleaned) else { return nil }
 
     if cleaned.count <= maxLength { return cleaned }
     return String(cleaned.prefix(maxLength)).trimmingCharacters(in: .whitespacesAndNewlines)
   }
 
-  // Strips query strings and fragments from HTTP(S) URLs so OAuth codes/tokens
-  // in query parameters are never persisted, and rejects credentialed or
-  // sensitive file paths.
-  static func sanitizeURLOrPath(_ raw: String) -> String? {
-    let trimmed = raw.trimmingCharacters(in: .whitespacesAndNewlines)
-    guard !trimmed.isEmpty, trimmed.count <= 2048 else { return nil }
-    guard !containsCredentialPattern(trimmed), !Sharing.personal(trimmed) else { return nil }
-    if trimmed.lowercased().contains("about:privatebrowsing") { return nil }
+  /// What the notebook may keep of a text: no secrets, and of an address only the site.
+  static func noteText(_ text: String, maxLength: Int = 12_000) -> String? {
+    guard let clean = sanitizeText(text, maxLength: maxLength) else { return nil }
+    let short = sitesOnly(clean)
+    return short.isEmpty ? nil : short
+  }
 
-    if var components = URLComponents(string: trimmed),
-      let scheme = components.scheme?.lowercased(),
-      scheme == "http" || scheme == "https"
-    {
-      if components.user != nil || components.password != nil { return nil }
-      components.query = nil
-      components.fragment = nil
-      guard let sanitized = components.string, !sanitized.isEmpty else { return nil }
-      return sanitized
+  /// "example.org/reset/8fK2" becomes "example.org". What comes after the site can open something by
+  /// itself, for whoever has it: a new password, an invitation, somebody's document.
+  static func sitesOnly(_ text: String) -> String {
+    guard text.contains(where: { "/?#%".contains($0) }) else { return text }
+    return text.split(separator: "\n", omittingEmptySubsequences: false).map { line in
+      line.split(separator: " ").map { siteOnly($0) }.filter { !$0.isEmpty }.joined(separator: " ")
+    }.joined(separator: "\n")
+  }
+
+  private static func siteOnly(_ word: Substring) -> String {
+    if let mark = word.range(of: "://") {
+      var start = mark.lowerBound
+      while start > word.startIndex {
+        let before = word.index(before: start)
+        guard isName(word[before]) || "+.".contains(word[before]) else { break }
+        start = before
+      }
+      // A file, or an address only one app knows, has no site. "localhost" is one.
+      let host = word[mark.upperBound...].prefix { isName($0) || $0 == "." }
+      let isWeb = ["http", "https"].contains(word[start..<mark.lowerBound].lowercased())
+      return siteOnly(word[..<start]) + (isWeb || isSite(host) ? host : "")
     }
+    guard let end = word.firstIndex(where: { "/?#".contains($0) }), word.index(after: end) < word.endIndex
+    else {
+      // A whole address packed into another one, without its first half.
+      return word.range(of: "%2F", options: .caseInsensitive) == nil ? String(word) : ""
+    }
+    var host = word[..<end]
+    var port = false
+    if let colon = host.lastIndex(of: ":"), colon < host.index(before: host.endIndex),
+      host[host.index(after: colon)...].allSatisfy(\.isNumber)
+    {
+      host = host[..<colon]
+      port = true
+    }
+    let site = String(host.reversed().prefix { isName($0) || $0 == "." }.reversed())
+    // "README.md/CHANGELOG.md" are two files, and "10:30/11:00" is a time.
+    if word[end] == "/", let kind = fileKind(site[...]), kind == fileKind(word[word.index(after: end)...]) {
+      return String(word)
+    }
+    let isName = port && site.first?.isLetter == true
+    return isSite(site[...]) || isName ? String(host) : String(word)
+  }
 
-    let lowerParts = trimmed
-      .lowercased()
-      .split(whereSeparator: { $0 == "/" || $0 == "\\" })
-      .map(String.init)
-    if lowerParts.contains(where: { sensitivePathSegments.contains($0) }) { return nil }
-    return trimmed
+  /// "md" for "README.md", also when a comma follows.
+  private static func fileKind(_ name: Substring) -> String? {
+    var name = name
+    while let last = name.last, !isName(last) { name.removeLast() }
+    guard let dot = name.lastIndex(of: "."), dot > name.startIndex,
+      name.allSatisfy({ isName($0) || "._".contains($0) })
+    else { return nil }
+    let kind = name[name.index(after: dot)...].lowercased()
+    return files.contains(kind) ? kind : nil
+  }
+  private static let files: Set<String> = [
+    "md", "txt", "ts", "tsx", "js", "jsx", "mjs", "py", "rs", "sh", "pl", "c", "cc", "cpp", "h", "hpp", "cs", "go", "java",
+    "kt", "rb", "php", "swift", "json", "yml", "yaml", "toml", "html", "css", "pdf", "doc", "docx", "xls", "xlsx", "csv",
+    "ppt", "pptx", "key", "png", "jpg", "jpeg", "gif", "svg", "zip", "mp3", "mp4", "mov",
+  ]
+  private static func isName(_ letter: Character) -> Bool {
+    letter.isLetter || letter.isNumber || letter == "-"
+  }
+
+  private static func isSite(_ host: Substring) -> Bool {
+    let parts = host.split(separator: ".", omittingEmptySubsequences: false)
+    guard parts.count > 1, let last = parts.last, !parts.contains(where: \.isEmpty) else { return false }
+    // "Budget.xlsx" is a file. "docs.rs" is a site, though many files end like that.
+    if files.contains(last.lowercased()), !["md", "sh", "py", "rs", "pl", "cc", "zip", "mov"].contains(last.lowercased()) {
+      return false
+    }
+    return last.count > 1 && last.allSatisfy(\.isLetter)
+      || parts.count == 4 && parts.allSatisfy { $0.allSatisfy(\.isNumber) }
   }
 
   // Live macOS foreground check combining secure input, protected/excluded

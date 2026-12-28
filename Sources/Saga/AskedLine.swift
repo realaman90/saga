@@ -85,7 +85,7 @@ struct AskedLine: Equatable, Identifiable, Sendable {
     guard Conversation.memorable(text), !MemoryFact.wantsWrite(text),
       !BrowsingMode.isPrivate(text, recent: recent),
       !recent.contains(where: { BrowsingMode.isPrivate($0["request"] ?? "", recent: []) }),
-      let clean = PrivacyFilter.sanitizeText(text), !hasSecret(clean)
+      let clean = PrivacyFilter.noteText(text), !hasSecret(clean)
     else { return nil }
     let line = clean.split(whereSeparator: \.isWhitespace).joined(separator: " ")
     guard line.count > 300 || line.utf8.count > 1000 else { return line }
@@ -100,17 +100,8 @@ struct AskedLine: Equatable, Identifiable, Sendable {
   // One-time codes, phone and card numbers, a PIN or a door code said out loud, and anything that
   // looks like a key. Losing a harmless line now and then is better than keeping a secret.
   private static func hasSecret(_ text: String) -> Bool {
-    // "Four eight two one" is a number too.
-    let line = normalized(text).split(separator: " ").map { word in
-      let bare = word.trimmingCharacters(in: .punctuationCharacters)
-      return spoken[bare] ?? String(word)
-    }.joined(separator: " ")
-    if line.firstMatch(of: secretNumber) != nil { return true }
-    if line.firstMatch(of: /\b(?:pin|codes?|passcode|combination)\b/) != nil,
-      line.firstMatch(of: /(?:\d[ -]?){3,}/) != nil
-    {
-      return true
-    }
+    let line = SaidDigits.inDigits(text)
+    if line.firstMatch(of: secretNumber) != nil || SaidDigits.hasCode(line) { return true }
     return text.split(whereSeparator: { !$0.isASCII || !($0.isLetter || $0.isNumber) }).contains { word in
       guard word.count >= 10 else { return false }
       let letters = word.filter(\.isLetter).count
@@ -119,13 +110,6 @@ struct AskedLine: Equatable, Identifiable, Sendable {
         ? jumps >= 4 : letters > 0 && (jumps > 0 || word.count >= 16)
     }
   }
-  private static let spoken = [
-    "zero": "0", "oh": "0", "one": "1", "two": "2", "three": "3", "four": "4", "five": "5", "six": "6",
-    "seven": "7", "eight": "8", "nine": "9", "ten": "10", "eleven": "11", "twelve": "12",
-    "thirteen": "13", "fourteen": "14", "fifteen": "15", "sixteen": "16", "seventeen": "17",
-    "eighteen": "18", "nineteen": "19", "twenty": "20", "thirty": "30", "forty": "40", "fifty": "50",
-    "sixty": "60", "seventy": "70", "eighty": "80", "ninety": "90", "hundred": "00", "double": "0",
-  ]
   private static let secretNumber =
     /(?:\d[ -]?){6,}|\b(?:my|the|your|card) pin\b|\bpin (?:is|code|number)\b|\b(?:code|combination|passcode) is\b|\b(?:otp|cvv|cvc|iban|ssn|passphrase|pass phrase|social security)\b/
 
@@ -344,6 +328,11 @@ struct AskStep: Equatable, Sendable {
     // A speech service can take most of a minute to answer.
     looks.removeAll { now - $0.at > 90 }
     looks.append((now, sight.front() == .offLimits))
+  }
+
+  /// For a voice service that doesn't say when something was said.
+  func wasPrivate(lately seconds: TimeInterval) -> Bool {
+    looks.contains { $0.hushed && clock() - $0.at < seconds }
   }
 
   /// One private moment makes the whole sentence private.

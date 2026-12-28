@@ -329,7 +329,7 @@ extension Operator {
     let brain = try supplied ?? Brain()
     let sight = askSight ?? AskPlaces().sight
     // Looking at what is in front takes a moment. Only do it when something may be kept.
-    let keeps = brain.remembers || sharing == .display
+    let keeps = brain.remembers || brain.learnsWords || sharing == .display
     let offLimits = heardPrivately || keeps && sight.front() == .offLimits
     sawOffLimits = offLimits || BrowsingMode.isPrivate(text, recent: recentTurns)
     defer {
@@ -339,7 +339,7 @@ extension Operator {
         sawOffLimits = true
       }
     }
-    if brain.remembers, offLimits { brain.keepPrivate() }
+    if brain.remembers || brain.learnsWords, offLimits { brain.keepPrivate() }
     taskTrace = brain.taskMemory && TaskTrace.eligible(text, recent: recentTurns) ? TaskTrace() : nil
     asked =
       brain.keepsAsks
@@ -359,9 +359,11 @@ extension Operator {
       brain.close()
     }
     do {
+      let regretted = allowInstantRules ? await brain.heard(text) : false
       if allowInstantRules,
         let fastOutcome = try await tryInstantRule(
-          text: text, prior: prior, recentTurns: recentTurns, ink: ink, brain: brain)
+          text: text, typed: typed, prior: prior, recentTurns: recentTurns, regretted: regretted, in: area,
+          ink: ink, brain: brain)
       {
         try Task.checkCancellation()
         if !newerSpeech && !verifiedPrivateWindow {
@@ -449,13 +451,14 @@ extension Operator {
     brain.liveTurn?.shareFrame(jpeg)
   }
 
-  // Zero-LLM (< 5 ms) deterministic fast-path for unambiguous, single-step,
-  // non-risky scroll, shortcut, open-app, and unique-button commands.
+  // Without a model: one unambiguous, harmless scroll, shortcut or button, or one app, website or
+  // folder to open. InstantRules has the exact English commands, InstantWords every other way to say
+  // them.
   // Enforces all OS access, privacy, and local verification checks; falls back
   // cleanly to the planner on anything ambiguous, risky, or unverified.
   private func tryInstantRule(
-    text: String, prior: NavigationWindow?, recentTurns: [[String: String]],
-    ink: Annotation, brain: Brain
+    text: String, typed: Bool, prior: NavigationWindow?, recentTurns: [[String: String]], regretted: Bool,
+    in area: CGRect, ink: Annotation, brain: Brain
   ) async throws -> LiveOutcome? {
     if let (kind, wish) = LevelWords.match(text) {
       let now = try await setLevel(kind, wish)
@@ -522,87 +525,63 @@ extension Operator {
       }
     }
 
-    guard let match = InstantRules.match(
+    var words: InstantAction?
+    var match = InstantRules.match(
       request: text,
       runningApps: runningApps,
       installedApps: installedApps,
       visibleControls: visibleControls)
-    else { return nil }
+    // The words below know where a tab can be closed, and that "undo" isn't always about a text.
+    if case .shortcut(let key) = match, key.dependsOnMore { match = nil }
+    var learned = [LearnedWording.ID]()
+    let front = saga ? prior?.app : NSWorkspace.shared.frontmostApplication
+    if match == nil {
+      let known = await brain.wordings()
+      guard
+        let found = InstantWords.shared.understand(
+          text, apps: InstantWords.shared.apps(), asked: InstantWords.asked(recentTurns),
+          browser: BrowserTarget.everyID.contains(front?.bundleIdentifier?.lowercased() ?? ""),
+          typed: typed,
+          // They took back what Saga just did, and no keys do that.
+          before: regretted ? "" : InstantWords.before(recentTurns), learned: known)
+      else { return nil }
+      (words, learned) = found
+      try Task.checkCancellation()
+      guard !newerSpeech else { return nil }
+    }
+
+    let opening: InstantAction? =
+      if case .openApp(let name, _) = match { .app(name) } else { words }
+    // They may have gone somewhere else while the words were looked up.
+    let now = saga ? NavigationWindow.inView()?.app : NSWorkspace.shared.frontmostApplication
+    if let opening, inFront(opening, now), InstantWords.shared.again(opening) {
+      await brain.doubts(learned)
+      return nil
+    }
 
     do {
-      switch match {
-      case .shortcut(let sc):
-        try MacAccess.current.requireDesktop()
-        if NSWorkspace.shared.frontmostApplication == .current, let prior {
-          try await prior.resume()
-        }
-        guard let app = NSWorkspace.shared.frontmostApplication, app != .current,
-          !Sharing.protectedApp(app.bundleIdentifier ?? "")
-        else { return nil }
-        let view = try Viewport.read(app)
-        try Sharing.check(app, view)
-        if sc.chord == nil, let dir = sc.scrollDirection {
-          guard dir == .up || dir == .down else { return nil }
-          try tick("scrolling")
-          let proof = try await scrollPage(app, view: view, up: dir == .up)
-          try proof.validate()
-          AXTreeCache.shared.invalidate(pid: app.processIdentifier)
-          taskTrace?.record(dir == .up ? .scrollUp : .scrollDown)
-          asked?.did(AskStep(.scroll))
-          steps += 1
-          fastSteps += 1
-          rounds += 1
-          await pushLiveFrameIfActive(brain, app: app, view: view)
-          try tick("completed")
-          sagaTaskLog.notice("instant-rule completed: shortcut=\(sc.rawValue, privacy: .public)")
-          return .complete
-        } else if let chord = sc.chord {
-          try await TandemActions.pressKey(chord, in: app, op: self)
-          asked?.did(AskStep(.key))
-          fastSteps += 1
-          rounds += 1
-          await pushLiveFrameIfActive(brain, app: app, view: view)
-          try tick("completed")
-          sagaTaskLog.notice("instant-rule completed: shortcut=\(sc.rawValue, privacy: .public)")
-          return .complete
-        }
-        return nil
-
-      case .openApp(let name, _):
-        guard !InstantRules.isProtectedAppName(name) else { return nil }
-        try MacAccess.current.requireDesktop()
-        let proof = try await focusTarget(name, request: text)
-        taskTrace?.record(.openApp)
-        asked?.did(AskStep(.app, proof.name))
-        verifiedSpeechName = proof.name
-        fastSteps += 1
-        rounds += 1
-        try tick("completed")
-        sagaTaskLog.notice("instant-rule completed: openApp")
-        return .complete
-
-      case .clickControl(let ctrl):
-        guard !InstantRules.isRiskyControl(ctrl.label),
-          let observed = liveNavMap[normalized(ctrl.label)]
-        else { return nil }
-        try MacAccess.current.requireDesktop()
-        if NSWorkspace.shared.frontmostApplication == .current, let prior {
-          try await prior.resume()
-        }
-        guard let app = NSWorkspace.shared.frontmostApplication, app != .current,
-          !Sharing.protectedApp(app.bundleIdentifier ?? "")
-        else { return nil }
-        let view = try Viewport.read(app)
-        try Sharing.check(app, view)
-        try await navigate(app, label: ctrl.label, ink: ink, observed: observed, request: text)
-        asked?.did(AskStep(.press))
-        fastSteps += 1
-        rounds += 1
-        await pushLiveFrameIfActive(brain, app: app, view: view)
-        try tick("completed")
-        sagaTaskLog.notice("instant-rule completed: clickControl")
-        return .complete
+      let done: LiveOutcome?
+      switch (match, words) {
+      case (.clickControl(let ctrl), _):
+        done = try await instantly(
+          click: ctrl, liveNavMap[normalized(ctrl.label)], text: text, prior: prior, ink: ink,
+          brain: brain)
+      case (.shortcut(let key), _), (nil, .key(let key)):
+        done = try await instantly(press: key, in: front, prior: prior, brain: brain)
+      case (.openApp(let name, _), _), (nil, .app(let name)):
+        done = try await instantly(open: name, text: text)
+      case (nil, .site(let host)): done = try await instantly(visit: host, text: text, in: area)
+      case (nil, .folder(let name)): done = try await instantly(show: name)
+      case (nil, nil): done = nil
       }
+      if done != nil {
+        await brain.used(learned)
+        if let opening { InstantWords.shared.did(opening) }
+        fastSteps += 1
+        rounds += 1
+        try tick("completed")
+      }
+      return done
     } catch is CancellationError {
       throw Stop.cancelled
     } catch let stop as Stop {
@@ -614,6 +593,144 @@ extension Operator {
       if steps > 0 { throw error }
       return nil
     }
+  }
+
+  private func inFront(_ action: InstantAction, _ front: NSRunningApplication?) -> Bool {
+    switch action {
+    case .app(let name): return front.flatMap { InstantWords.name(of: $0, among: [name]) } != nil
+    case .site(let host):
+      guard let page = WebPage.address(in: front) else { return false }
+      return (try? PublicHomepage(known: host))?.matches(page) == true
+    case .folder, .key: return false
+    }
+  }
+
+  /// The window the words were meant for. Saga's own bar can be in front of it.
+  private func instantTarget(_ prior: NavigationWindow?) async throws -> (
+    app: NSRunningApplication, view: Viewport
+  )? {
+    try MacAccess.current.requireDesktop()
+    if NSWorkspace.shared.frontmostApplication == .current, let prior {
+      try await prior.resume()
+    }
+    guard let app = NSWorkspace.shared.frontmostApplication, app != .current,
+      !Sharing.protectedApp(app.bundleIdentifier ?? "")
+    else { return nil }
+    let view = try Viewport.read(app)
+    try Sharing.check(app, view)
+    return (app, view)
+  }
+
+  /// `meant` was in front when the words were understood. Somebody can have gone to another app since then.
+  private func instantly(
+    press key: InstantShortcut, in meant: NSRunningApplication?, prior: NavigationWindow?,
+    brain: Brain
+  ) async throws -> LiveOutcome? {
+    guard let (app, view) = try await instantTarget(prior),
+      app.processIdentifier == meant?.processIdentifier
+    else { return nil }
+    if key.chord == nil, let dir = key.scrollDirection {
+      guard dir == .up || dir == .down else { return nil }
+      try tick("scrolling")
+      let proof = try await scrollPage(app, view: view, up: dir == .up)
+      try proof.validate()
+      AXTreeCache.shared.invalidate(pid: app.processIdentifier)
+      taskTrace?.record(dir == .up ? .scrollUp : .scrollDown)
+      asked?.did(AskStep(.scroll))
+      steps += 1
+    } else if let chord = key.chord {
+      let field = ComputerEvent.typingField(pid: app.processIdentifier)
+      switch key {
+      // In Xcode this one runs the program.
+      case .reload where !BrowserTarget.everyID.contains(app.bundleIdentifier?.lowercased() ?? ""):
+        return nil
+      // What was copied can be a command.
+      case .paste where field.terminal: return nil
+      case .back, .forward:
+        // In a text box these keys only move the cursor. The model can press the button.
+        guard !field.takesText, let page = WebPage.address(in: app) else { return nil }
+        try await TandemActions.pressKey(chord, in: app, op: self)
+        // Not every page changes its address. Once more would be one page too many.
+        try await leaves(page, in: app)
+      default: try await TandemActions.pressKey(chord, in: app, op: self)
+      }
+      asked?.did(AskStep(.key))
+    } else {
+      return nil
+    }
+    await pushLiveFrameIfActive(brain, app: app, view: view)
+    sagaTaskLog.notice("instant-rule completed: shortcut=\(key.rawValue, privacy: .public)")
+    return .complete
+  }
+
+  private func leaves(_ page: URL, in app: NSRunningApplication) async throws {
+    for _ in 0..<20 {
+      if let now = WebPage.address(in: app), now != page { return }
+      try await Task.sleep(for: .milliseconds(100))
+    }
+  }
+
+  private func instantly(open name: String, text: String) async throws -> LiveOutcome? {
+    guard !InstantRules.isProtectedAppName(name) else { return nil }
+    try MacAccess.current.requireDesktop()
+    let proof = try await focusTarget(name, request: text)
+    taskTrace?.record(.openApp)
+    asked?.did(AskStep(.app, proof.name))
+    verifiedSpeechName = proof.name
+    sagaTaskLog.notice("instant-rule completed: openApp")
+    return .complete
+  }
+
+  private func instantly(visit host: String, text: String, in area: CGRect) async throws
+    -> LiveOutcome?
+  {
+    try MacAccess.current.requireDesktop()
+    let home = try PublicHomepage(known: host)
+    let browser = try BrowserTarget.resolve(nil, request: text)
+    _ = try await visitHomepage(home, in: area, using: browser) {
+      try Task.checkCancellation()
+      guard !self.newerSpeech else { throw Stop.cancelled }
+    }
+    taskTrace?.record(.openPage)
+    navigationSteps.append("homepage")
+    asked?.did(AskStep(.site, host))
+    verifiedHomepage = host
+    verifiedSpeechName = host.split(separator: ".").first.map(String.init)
+    sagaTaskLog.notice("instant-rule completed: openSite")
+    return .complete
+  }
+
+  private func instantly(show folder: String) async throws -> LiveOutcome? {
+    guard let place = InstantWords.folder(folder),
+      let finder = NSWorkspace.shared.urlForApplication(withBundleIdentifier: "com.apple.finder")
+    else { return nil }
+    try MacAccess.current.requireDesktop()
+    try tick("opening")
+    let config = NSWorkspace.OpenConfiguration()
+    config.activates = true
+    let app = try await NSWorkspace.shared.open(
+      [place], withApplicationAt: finder, configuration: config)
+    let proof = try await FocusReceipt.wait(for: app)
+    try await pointer.arrive(in: proof.app, window: proof.window)
+    steps += 1
+    taskTrace?.record(.navigate)
+    asked?.did(AskStep(.app, proof.name))
+    sagaTaskLog.notice("instant-rule completed: openFolder")
+    return .complete
+  }
+
+  private func instantly(
+    click ctrl: InstantControl, _ observed: NavigationControl?, text: String,
+    prior: NavigationWindow?, ink: Annotation, brain: Brain
+  ) async throws -> LiveOutcome? {
+    guard !InstantRules.isRiskyControl(ctrl.label), let observed,
+      let (app, view) = try await instantTarget(prior)
+    else { return nil }
+    try await navigate(app, label: ctrl.label, ink: ink, observed: observed, request: text)
+    asked?.did(AskStep(.press))
+    await pushLiveFrameIfActive(brain, app: app, view: view)
+    sagaTaskLog.notice("instant-rule completed: clickControl")
+    return .complete
   }
 
   private func setLevel(
@@ -865,8 +982,13 @@ extension Operator {
         throw Stop.cancelled
       } catch {
         // Non-fatal: fall back cleanly to text/AX Turn 1 if window is protected or changed.
-        // The private sign of a new window can come after the first look, and then its website stays here.
-        if error as? Stop == .sensitive { request["pageHost"] = nil }
+        // The private sign of a new window can come after the first look. Then its website stays here, and
+        // nothing about this request is kept.
+        if error as? Stop == .sensitive {
+          request["pageHost"] = nil
+          sawOffLimits = true
+          brain.keepPrivate()
+        }
       }
     }
     var scene: Scene?
@@ -904,6 +1026,8 @@ extension Operator {
     // policy has a useful next step, keep the same task and current proofs.
     var turn = 0
     var consecutiveRecoveries = 0
+    /// The one thing the first step did, when the Mac saw that it worked.
+    var deed: InstantAction?
     task: while true {
       turn += 1
       let stepsBefore = steps
@@ -911,6 +1035,7 @@ extension Operator {
       if turn > 1 { asked?.settle(request) }
       if turn > 1, let note = takeSteering() {
         request["steering"] = note
+        deed = nil
       }
       try tick(turn == 1 ? "planning" : "reasoning")
       do {
@@ -1003,6 +1128,10 @@ extension Operator {
         }
         try drawingProgress.verifyCompletion()
         try tick("completed")
+        // The model needed one step and no more. Next time these words need no model.
+        if turn == 2, !newerSpeech, !privateWindow, !sawOffLimits, asked?.offLimits != true, let deed {
+          await brain.learnWords(text, deed, recent: recentTurns)
+        }
         if let site, site.turn == turn - 1 {
           verifiedHomepage = site.home.host
           verifiedSpeechName = site.home.host.split(separator: ".").first.map(String.init)
@@ -1161,6 +1290,12 @@ extension Operator {
         taskTrace?.record(.openPage)
         navigationSteps.append("homepage")
         site = (home, turn)
+        InstantWords.shared.did(.site(home.host))
+        if turn == 1, brain.learnsWords, arrived.seen, reply["browser"]?.isEmpty != false,
+          mayFollow(arrived.app)
+        {
+          deed = .site(home.host)
+        }
         front = arrived.app.processIdentifier
         scene = nil
         draft = nil
@@ -1517,6 +1652,10 @@ extension Operator {
           let proof = try await focusTarget(goal.target, request: text)
           arrival = proof
           taskTrace?.record(.openApp)
+          // Nothing is learned about an app they told Saga to skip.
+          if brain.learnsWords, mayFollow(proof.app) {
+            deed = InstantWords.name(of: proof.app, among: InstantWords.shared.apps()).map { .app($0) }
+          }
           front = proof.app.processIdentifier
           request = [
             "turn": turn, "result": "opened", "foreground": proof.name, "controls": [String](),
@@ -1655,6 +1794,7 @@ extension Operator {
           taskTrace?.record(op == "scrollUp" ? .scrollUp : .scrollDown)
           steps += 1
           if reply["fast"] == "true" { fastSteps += 1 }
+          if turn == 1, target.isEmpty { deed = .key(op == "scrollUp" ? .scrollUp : .scrollDown) }
           result = "changed"
           if reply["deferScreen"] == "true" {
             // Pure motion needs no scene, model follow-up or shared frame.
@@ -1694,7 +1834,7 @@ extension Operator {
           guard let app = NSWorkspace.shared.frontmostApplication, app != .current
           else { throw Stop.focus }
           front = app.processIdentifier
-          try await TandemActions.pressKey(target, in: app, op: self)
+          try await TandemActions.pressKey(target, in: app, request: text, op: self)
           result = "changed"
         case "clickAt":
           if turn == 1, let resume {
@@ -2430,6 +2570,9 @@ extension Writer {
       contextWindow = nil
     }
     let prior = contextWindow
+    // A private window stays one, so nothing about that request or the next one is put into other words.
+    let hidden = BrowsingMode.isPrivate(text, recent: recent) || BrowsingMode.wasPrivate(recent)
+    let text = typed || hidden ? text : InstantWords.shared.heard(text)
     activeRequest = text
     activeRevision = revision
     activeLive = turn != nil

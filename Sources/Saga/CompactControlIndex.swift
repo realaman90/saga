@@ -94,7 +94,7 @@ struct CompactControlIndex: Equatable, Sendable {
 
       let risk = NavigationPolicy.risk(label)
       guard risk == .readOnly || risk == .reversible else { continue }
-      guard !Sharing.sensitive(label) else { continue }
+      guard !Sharing.staysHere(label) else { continue }
       guard let code = Self.shortID(for: built.count) else { break }
 
       let entry = Entry(

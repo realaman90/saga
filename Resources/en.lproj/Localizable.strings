@@ -113,6 +113,7 @@
 "Any Model · Text-Only Live" = "Any Model · Text-Only Live";
 "Anything" = "Anything";
 "Arranging…" = "Arranging…";
+"As soon as you log in, I’m ready in the background." = "As soon as you log in, I’m ready in the background.";
 "Ask" = "Ask";
 "Ask %@, %@" = "Ask %@, %@";
 "Ask again" = "Ask again";
@@ -221,7 +222,6 @@
 "Clicking…" = "Clicking…";
 "Close" = "Close";
 "Close guide" = "Close guide";
-"Close Saga" = "Close Saga";
 "Closed a section" = "Closed a section";
 "Cloudflare account ID" = "Cloudflare account ID";
 "comes with the brain" = "comes with the brain";
@@ -359,12 +359,14 @@
 "Hi, I’m Saga." = "Hi, I’m Saga.";
 "Hide from screen share" = "Hide from screen share";
 "Hide it from screen share" = "Hide it from screen share";
+"Hide Saga" = "Hide Saga";
 "High" = "High";
 "Hold %@ to answer, or choose below." = "Hold %@ to answer, or choose below.";
 "Hold %@ to talk" = "Hold %@ to talk";
 "Hold left ⌘ to talk" = "Hold left ⌘ to talk";
 "Hold right ⌘ to talk" = "Hold right ⌘ to talk";
 "How long it thinks" = "How long it thinks";
+"How you say things" = "How you say things";
 "I already know something about that, or it just changed. Close this and take a look." = "I already know something about that, or it just changed. Close this and take a look.";
 "I answered" = "I answered";
 "I answered on your screen." = "I answered on your screen.";
@@ -542,8 +544,10 @@
 "I’m not remembering anything" = "I’m not remembering anything";
 "I’m not sure the last step worked. Have a look." = "I’m not sure the last step worked. Have a look.";
 "I’m not sure which website you mean. Say its address, like “chess.com”." = "I’m not sure which website you mean. Say its address, like “chess.com”.";
+"I’m only here after you open me." = "I’m only here after you open me.";
 "I’m still learning %lld things from what you open." = "I’m still learning %lld things from what you open.";
 "I’m still learning 1 thing from what you open." = "I’m still learning 1 thing from what you open.";
+"I’m switched off in System Settings. The switch takes you there." = "I’m switched off in System Settings. The switch takes you there.";
 "Join" = "Join";
 "Joining…" = "Joining…";
 "Just the name of the site, not its address." = "Just the name of the site, not its address.";
@@ -570,6 +574,7 @@
 "Last time" = "Last time";
 "Lately" = "Lately";
 "Later" = "Later";
+"Learn my words" = "Learn my words";
 "Leaving full screen…" = "Leaving full screen…";
 "left" = "left";
 "Left full screen" = "Left full screen";
@@ -912,6 +917,7 @@
 "Start Native Live from the microphone and choose to share the front window. For a custom task model, choose one that accepts images." = "Start Native Live from the microphone and choose to share the front window. For a custom task model, choose one that accepts images.";
 "Start or stop listening" = "Start or stop listening";
 "Start Saga Live" = "Start Saga Live";
+"Start Saga with the Mac" = "Start Saga with the Mac";
 "Start voice + share front window" = "Start voice + share front window";
 "Start voice only" = "Start voice only";
 "Starting Live…" = "Starting Live…";
@@ -1019,7 +1025,7 @@
 "The windows you use are off now, because your yes was for somebody else. Turn them on again if you like." = "The windows you use are off now, because your yes was for somebody else. Turn them on again if you like.";
 "The windows you use show up here, with the time." = "The windows you use show up here, with the time.";
 "The windows you use stay off. Turn them on again if you like." = "The windows you use stay off. Turn them on again if you like.";
-"Their names and addresses, the words in them and the time. Never a picture. Kept until you press Forget." = "Their names and addresses, the words in them and the time. Never a picture. Kept until you press Forget.";
+"Their names, the words in them and the time. Never a picture, and of a link only the website. Kept until you press Forget." = "Their names, the words in them and the time. Never a picture, and of a link only the website. Kept until you press Forget.";
 "Then %@ thinks too, and doesn’t get what I remember about you." = "Then %@ thinks too, and doesn’t get what I remember about you.";
 "Then I’ll stop talking out loud" = "Then I’ll stop talking out loud";
 "Then nobody thinks for me, until you sign in again or pick another brain." = "Then nobody thinks for me, until you sign in again or pick another brain.";
@@ -1154,6 +1160,7 @@
 "When you ask me something, I look at your screen, and whoever thinks for me gets the picture. You can turn that off in Settings." = "When you ask me something, I look at your screen, and whoever thinks for me gets the picture. You can turn that off in Settings.";
 "When you say %@, you mean %@." = "When you say %@, you mean %@.";
 "When you start, %@ hears you until you stop." = "When you start, %@ hears you until you stop.";
+"When your words have worked once or twice, I do it right away. They stay on this Mac." = "When your words have worked once or twice, I do it right away. They stay on this Mac.";
 "Where do I get one?" = "Where do I get one?";
 "Which app should I skip?" = "Which app should I skip?";
 "while we talk" = "while we talk";
@@ -1248,5 +1255,11 @@
 "Zoomed out one step." = "Zoomed out one step.";
 "Zoomed out to %@%%." = "Zoomed out to %@%%.";
 "“%@”" = "“%@”";
+"“%@” is %@." = "“%@” is %@.";
+"“%@” opens %@." = "“%@” opens %@.";
+"“%@” opens what you name." = "“%@” opens what you name.";
+"“%@” scrolls down." = "“%@” scrolls down.";
+"“%@” scrolls up." = "“%@” scrolls up.";
+"“%@” works right away." = "“%@” works right away.";
 "⌃ Control" = "⌃ Control";
 "⌥ Option" = "⌥ Option";

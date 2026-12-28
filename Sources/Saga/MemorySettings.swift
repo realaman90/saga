@@ -212,7 +212,7 @@ struct MemorySettings: View {
       HStack(alignment: .center, spacing: 12) {
         heading(NotebookWords.knowTitle)
         Spacer(minLength: 0)
-        if settings.memoryEnabled && !book.facts.isEmpty {
+        if settings.memoryEnabled && book.empty(.know) == nil {
           Button(NotebookWords.add) { editor = Draft(page: nil) }.buttonStyle(PillStyle())
         }
       }
@@ -234,8 +234,18 @@ struct MemorySettings: View {
                 forget: { run { await book.forget(fact.page) } },
                 keep: { run { await book.keep(fact.page) } })
             }
+            if !book.wordings.isEmpty {
+              Text(NotebookWords.wordsTitle)
+                .font(.system(size: 14, weight: .heavy))
+                .padding(.top, book.facts.isEmpty ? 6 : 18).padding(.bottom, 2)
+                .accessibilityAddTraits(.isHeader)
+              ForEach(book.wordings) { wording in
+                WordingRow(wording: wording) { run { await book.forget(wording) } }
+              }
+            }
           }
           .animation(still ? nil : .easeOut(duration: 0.16), value: book.facts)
+          .animation(still ? nil : .easeOut(duration: 0.16), value: book.wordings)
         }
       }
       if book.learning > 0 && settings.memoryEnabled && !settings.nativePreset {
@@ -243,7 +253,7 @@ struct MemorySettings: View {
           .font(.system(size: 12.5, weight: .medium)).foregroundStyle(NotebookColor.quiet)
           .padding(.top, 10)
       }
-      foot(book.empty(.know) != nil && (!settings.memoryEnabled || settings.nativePreset) ? "" : NotebookWords.knowFoot(settings)) {
+      foot(book.facts.isEmpty && (!settings.memoryEnabled || settings.nativePreset) ? "" : NotebookWords.knowFoot(settings)) {
         Toggle(
           NotebookWords.remember,
           isOn: Binding(get: { settings.memoryEnabled }, set: { settings.useMemory($0) })
@@ -252,6 +262,15 @@ struct MemorySettings: View {
         .font(.system(size: 12.5, weight: .bold))
         .fixedSize()
         .disabled(!settings.isReady)
+      }
+      foot(NotebookWords.wordsFoot) {
+        Toggle(
+          NotebookWords.learnWords,
+          isOn: Binding(get: { settings.learnsWords }, set: { settings.learnWords($0) })
+        )
+        .toggleStyle(.switch).controlSize(.small).tint(NotebookColor.blue)
+        .font(.system(size: 12.5, weight: .bold))
+        .fixedSize()
       }
     }
   }
@@ -457,6 +476,39 @@ struct MemorySettings: View {
 
 // MARK: - Rows and tiles
 
+extension FactSentence {
+  fileprivate func drawn(size: CGFloat = 16, marked: Bool = true) -> AttributedString {
+    parts.reduce(into: AttributedString()) { line, part in
+      var run = AttributedString(part.text)
+      if part.strong {
+        run.font = .system(size: size, weight: .heavy)
+        if marked { run.backgroundColor = NotebookColor.marker }
+      }
+      line += run
+    }
+  }
+}
+
+private struct WordingRow: View {
+  let wording: LearnedWording
+  let forget: () -> Void
+
+  var body: some View {
+    let sentence = FactSentence(wording)
+    HStack(spacing: 14) {
+      Sketch(kind: .talk)
+      Text(sentence.drawn())
+        .font(.system(size: 16))
+        .fixedSize(horizontal: false, vertical: true)
+        .frame(maxWidth: .infinity, alignment: .leading)
+      Button(NotebookWords.forget, action: forget).buttonStyle(PillStyle()).fixedSize()
+        .accessibilityLabel(translated("Forget: \(sentence.text)"))
+    }
+    .padding(.vertical, 9)
+    .overlay(alignment: .bottom) { NotebookColor.ice.frame(height: 1.5) }
+  }
+}
+
 private struct FactRow: View {
   let fact: Notebook.Fact
   let canEdit: Bool
@@ -464,21 +516,10 @@ private struct FactRow: View {
   let forget: () -> Void
   let keep: () -> Void
 
-  private var sentence: AttributedString {
-    fact.page.sentence.parts.reduce(into: AttributedString()) { line, part in
-      var run = AttributedString(part.text)
-      if part.strong {
-        run.font = .system(size: 16, weight: .heavy)
-        if !fact.gone { run.backgroundColor = NotebookColor.marker }
-      }
-      line += run
-    }
-  }
-
   var body: some View {
     HStack(spacing: 14) {
       Sketch(kind: fact.page.doodle).opacity(fact.gone ? 0.35 : 1)
-      Text(sentence)
+      Text(fact.page.sentence.drawn(marked: !fact.gone))
         .font(.system(size: 16))
         .strikethrough(fact.gone, color: NotebookColor.coral)
         .opacity(fact.gone ? 0.5 : 1)

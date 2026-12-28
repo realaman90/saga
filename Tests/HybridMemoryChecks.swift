@@ -1,5 +1,6 @@
 import Darwin
 import Foundation
+import SQLite3
 
 extension NativeChecks {
   private static func hybridScratchRoot() throws -> URL {
@@ -135,11 +136,37 @@ extension NativeChecks {
       PrivacyFilter.sanitizeText("  Ship hybrid\u{0000} memory  \n\n\n\nwith sub-12ms prefetch  ")
         == "Ship hybrid memory\n\nwith sub-12ms prefetch"
     )
-    precondition(
-      PrivacyFilter.sanitizeURLOrPath("https://docs.example.com/spec?code=secret123#frag")
-        == "https://docs.example.com/spec"
-    )
-    precondition(PrivacyFilter.sanitizeURLOrPath("/Users/demo/.ssh/id_ed25519") == nil)
+    // Of an address only the site is kept. The rest can open something for whoever has it.
+    for (text, kept) in [
+      ("https://docs.example.com/spec?code=secret123#frag", "docs.example.com"),
+      ("example.org/reset/8fK2mQ", "example.org"),
+      ("Reset it here: https://example.org/reset/8fK2mQ. Then sign in.", "Reset it here: example.org Then sign in."),
+      ("See (https://example.org/a/b) and www.example.net/invite?x=9f", "See (example.org and www.example.net"),
+      ("http://localhost:3000/reset/8fK2 or localhost:5173/reset/8fK2", "localhost or localhost"),
+      ("192.168.1.20/admin?key=8fK2", "192.168.1.20"),
+      ("meet.example.com/abc-defg-hij\nSecond line", "meet.example.com\nSecond line"),
+      ("https://räksmörgås.example/å/8fK2", "räksmörgås.example"),
+      ("Open file:///Users/demo/Notes/apollo.md now", "Open now"),
+      ("slack://channel?id=8fK2", ""), ("https%3A%2F%2Fexample.org%2Freset%2F8fK2", ""),
+      ("Join example.org?token=8fK2", "Join example.org"), ("example.org#8fK2", "example.org"),
+      ("mail:https://a.example/x,https://b.example/y", "mail:a.example"),
+      // These are no addresses.
+      ("Yes/no, 24/7 and 12/28. Ready?", "Yes/no, 24/7 and 12/28. Ready?"),
+      ("Item #4 in TCP/IP, and/or C#", "Item #4 in TCP/IP, and/or C#"),
+      ("Sources/Saga/App.swift", "Sources/Saga/App.swift"), ("48,250 EUR/month", "48,250 EUR/month"),
+      ("Meeting 10:30/11:00", "Meeting 10:30/11:00"), ("README.md/CHANGELOG.md", "README.md/CHANGELOG.md"),
+      ("Compare foo.ts/bar.ts, please", "Compare foo.ts/bar.ts, please"), ("a.cpp/b.cpp.", "a.cpp/b.cpp."),
+      ("2026-12-28T10:30/11:00", "2026-12-28T10:30/11:00"), ("Read docs.rs/index.html", "Read docs.rs"),
+      ("Compare Budget.xlsx/Forecast.csv", "Compare Budget.xlsx/Forecast.csv"), ("node.js/react", "node.js/react"),
+      ("https://notes.js/reset/8fK2", "notes.js"),
+      ("example.com/other.com", "example.com"), ("mymac:8080/reset/8fK2", "mymac"), ("transfer.sh/8fK2/notes.txt", "transfer.sh"), ("hub.py/8fK2", "hub.py"),
+      ("example.org/", "example.org/"), ("50% off", "50% off"), ("Note 3.5/5", "Note 3.5/5"),
+    ] {
+      let got = PrivacyFilter.sitesOnly(text)
+      precondition(got == kept, "\(text): \(got)")
+      precondition(PrivacyFilter.sitesOnly(got) == got, text)
+    }
+    precondition(PrivacyFilter.noteText("https://alice:supersecret@example.com/admin") == nil)
 
     // 2. ContextStore: lazy open, 0700/0600 permissions, symlink refusal, in-place dedup & focus breadcrumbs.
     let store = ContextStore(root: root)
@@ -156,7 +183,6 @@ extension NativeChecks {
       appBundle: "com.apple.Notes",
       appName: "Notes",
       windowTitle: "Project Apollo Launch Plan",
-      urlOrPath: "file:///Users/demo/Notes/apollo.md",
       focusedName: "Checklist Editor",
       focusedRole: "AXTextArea",
       focusedPath: "AXWindow > AXSplitGroup > AXScrollArea > AXTextArea",
@@ -449,6 +475,46 @@ extension NativeChecks {
       preconditionFailure("accepted symlinked root on clearAll")
     } catch ContextStoreError.unavailable {}
     precondition(fm.fileExists(atPath: victimFile.path))
+
+    // Notes from before 0.1.1 lose their addresses the first time they are opened.
+    let agedRoot = try hybridScratchRoot()
+    defer { try? fm.removeItem(at: agedRoot.deletingLastPathComponent()) }
+    let aged = ContextStore(root: agedRoot)
+    _ = try await aged.recordSnapshot(
+      ContextSnapshot(
+        id: "aged", appBundle: "com.example.Leaf", appName: "Leaf", windowTitle: "Harbor",
+        focusedName: "Box", body: "Mooring words"))
+    let link = "example.org/reset/quasarfinch"
+    var old: OpaquePointer?
+    let agedURL = await aged.databaseURL
+    precondition(sqlite3_open(agedURL.path, &old) == SQLITE_OK)
+    let ageing = """
+      UPDATE snapshots SET url_or_path='https://\(link)', body='Mooring words https://\(link)',
+        window_title='\(link)', focused_name='\(link)' WHERE id='aged';
+      DELETE FROM snapshots_fts;
+      INSERT INTO snapshots_fts(rowid,window_title,body,focused_name,app_name)
+        SELECT rowid,window_title,body,focused_name,app_name FROM snapshots;
+      DROP TABLE sites_only;
+      """
+    precondition(sqlite3_exec(old, ageing, nil, nil, nil) == SQLITE_OK)
+    sqlite3_close(old)
+    let reopened = ContextStore(root: agedRoot)
+    let shorter = try await reopened.snapshot(id: "aged")!
+    precondition(shorter.body == "Mooring words example.org" && shorter.windowTitle == "example.org")
+    precondition(shorter.focusedName == "example.org")
+    let still = try await reopened.searchSnapshots(query: "Mooring")
+    let gone = try await reopened.searchSnapshots(query: "quasarfinch")
+    precondition(still.count == 1 && gone.isEmpty)
+    // The same window again is the same note.
+    let again = try await reopened.recordSnapshot(
+      ContextSnapshot(
+        appBundle: "com.example.Leaf", appName: "Leaf", windowTitle: "example.org", body: "Mooring words https://\(link)"))
+    precondition(again.id == "aged" && again.deduplicated)
+    let agedFiles = try fm.contentsOfDirectory(at: agedRoot, includingPropertiesForKeys: nil)
+    for file in agedFiles where file.lastPathComponent.hasPrefix("context.sqlite") {
+      let bytes = try Data(contentsOf: file)
+      precondition(bytes.range(of: Data("quasarfinch".utf8)) == nil, file.lastPathComponent)
+    }
 
     // Excluding a previously indexed bundle immediately purges L0/L1 prefetch results.
     let exclSnap = try await store.recordSnapshot(

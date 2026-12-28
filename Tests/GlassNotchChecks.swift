@@ -565,6 +565,22 @@ extension NativeChecks {
     try require(!notchWriter.barDrag.showsMoveHandle)
     try require(!hasDrawnGripPixels(notchWriter.barDrag))
     try require(notchWriter.command.frame.minX >= notchWriter.closeButton.frame.maxX)
+    // The X puts Saga away and doesn't end it: only its eyes stay, and what was half typed is gone.
+    try require(notchWriter.closeButton.action == #selector(Writer.putAway))
+    notchWriter.testGeometryOverride = mbpGeo
+    notchWriter.command.stringValue = "half a sen"
+    notchWriter.whisper("A word")
+    notchWriter.putAway()
+    try require(notchWriter.isNotchTucked && notchWriter.closeButton.isHidden && !notchWriter.hovering)
+    try require(notchWriter.command.stringValue.isEmpty && !notchWriter.sessionActive && notchWriter.win.contentView != nil)
+    // Without a notch nothing of it stays, and the mouse that was on it counts for nothing any more.
+    notchWriter.testGeometryOverride = island
+    notchWriter.hovering = true
+    notchWriter.showBar(geometry: island, forcePosition: true)
+    notchWriter.putAway()
+    try require(!notchWriter.dockedToHardwareNotch && !notchWriter.win.isVisible)
+    try require(!notchWriter.hovering && notchWriter.closeButton.isHidden)
+    notchWriter.testGeometryOverride = nil
 
     // Undocked on MacBook: move handle visible & grip dots drawn
     notchWriter.hovering = false

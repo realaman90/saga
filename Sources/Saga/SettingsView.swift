@@ -12,15 +12,18 @@ struct SettingsView: View {
   /// The release list from before accounts. With an account, its switch is the one way to say yes.
   let releaseEmails: Bool
   @ObservedObject var version: NewVersion
+  @ObservedObject var start: StartsWithMac
   @State private var signup: ReleaseSignup.Origin?
   @State private var settingUp: Bool
 
   init(
     setup: Setup, settings: Preferences, releaseEmails: Bool? = nil, room: BrainRoom? = nil,
-    account: SagaAccount? = nil, language: LanguageChoice? = nil, version: NewVersion? = nil
+    account: SagaAccount? = nil, language: LanguageChoice? = nil, version: NewVersion? = nil,
+    start: StartsWithMac? = nil
   ) {
     self.language = language ?? .shared
     self.version = version ?? .shared
+    self.start = start ?? .shared
     let account = account ?? .shared
     self.account = account
     self.setup = setup
@@ -158,7 +161,7 @@ struct SettingsView: View {
   private var group: some View {
     Group {
       switch setup.section {
-      case .talk: TalkSettings(setup: setup, settings: settings, room: room, version: version)
+      case .talk: TalkSettings(setup: setup, settings: settings, room: room, version: version, start: start)
       case .brain: BrainSettings(room: room)
       case .memory:
         VStack(alignment: .leading, spacing: 12) {

@@ -68,6 +68,21 @@ struct FactSentence: Equatable {
       }
     self.init(sentence, fact.value)
   }
+
+  /// "hop over to *" reads as “hop over to …”.
+  init(_ wording: LearnedWording) {
+    let said = wording.say.replacing("*~", with: "…").replacing("*", with: "…")
+    let place = Self.place
+    switch (wording.kind, wording.action) {
+    case (.way, _): self.init(translated("“\(place)” opens what you name."), said)
+    case (.name, .site(let host)?): self.init(translated("“\(said)” is \(place)."), host)
+    case (_, .site(let name)?), (_, .app(let name)?):
+      self.init(translated("“\(said)” opens \(place)."), name)
+    case (_, .key(.scrollDown)?): self.init(translated("“\(place)” scrolls down."), said)
+    case (_, .key(.scrollUp)?): self.init(translated("“\(place)” scrolls up."), said)
+    default: self.init(translated("“\(place)” works right away."), said)
+    }
+  }
 }
 
 extension MemoryPage {
@@ -119,6 +134,12 @@ enum NotebookWords {
       ? translated("I’m still learning 1 thing from what you open.")
       : translated("I’m still learning \(count) things from what you open.")
   }
+
+  // Brain.learnWords keeps them after the Mac saw that one step was all it took. They are never sent.
+  static let wordsTitle = translated("How you say things")
+  static let learnWords = translated("Learn my words")
+  static let wordsFoot = translated(
+    "When your words have worked once or twice, I do it right away. They stay on this Mac.")
 
   /// "Claude" for "Your Claude plan". That label is kept and compared, so it stays English.
   static func plan(_ label: String) -> String? {
@@ -197,13 +218,13 @@ enum NotebookWords {
     )
   }
 
-  // ContextObserver keeps the title, address or path, the box in use and up to 4,000 characters.
-  // It never takes a picture. Nothing removes these notes except forgetting them.
+  // ContextObserver keeps the title, the box in use and up to 4,000 characters. Of a link it keeps
+  // the website and nothing else. It never takes a picture. Nothing removes these notes except forgetting them.
   @MainActor static func windows(_ settings: Preferences) -> (title: String, text: String) {
     (
       translated("The windows you use"),
       translated(
-        "Their names and addresses, the words in them and the time. Never a picture. Kept until you press Forget.")
+        "Their names, the words in them and the time. Never a picture, and of a link only the website. Kept until you press Forget.")
         + " " + gets(settings)
     )
   }

@@ -192,15 +192,18 @@ extension NativeChecks {
       "Open the news in incognito", "Log in with sk-" + String(repeating: "a1B2", count: 8),
       "The door code is four eight two one", "My code: forty eight twenty one", "The code is lakeside",
       "Call oh seven, oh one two, three four five", "Type PIN 4821", "The door code is 4821", "4821 is the code", "Explain QwErTyUiOp1234",
+      "Portkoden är fyra åtta två ett", "Dørkoden er fire to tre en", "Ovikoodi on neljä kahdeksan kaksi yksi",
+      "The door code is four-eight-two-one", "गैराज का कोड चार आठ दो एक है",
       "Use abcdef0123456789abcd here", "Write to harriet@example.com", "Pay with 4242 4242 4242 4242", "My CVV goes there",
     ] { precondition(AskedLine.keepable(text) == nil, text) }
     precondition(AskedLine.keepable("Now go to the news", recent: [["request": "Open a private window"]]) == nil)
     for text in [
       "Send the invitation to Harriet", "Put the two cards on one page", "Move the files into the 2026 folder", "Pin the note",
-      "Open OpenStreetMap", "Lägg till en kaffepaus",
+      "Open OpenStreetMap", "Lägg till en kaffepaus", "Move it from 100 to 200", "Open VS Code on screen two",
     ] {
       precondition(AskedLine.keepable(text) == text, text)
     }
+    precondition(AskedLine.keepable("Open example.org/reset/8fK2mQ") == "Open example.org")
 
     // Steps are fixed phrases. Only an app or a site keeps its name.
     precondition(AskStep(op: "type", target: "secret words")?.stored == "type")
@@ -417,6 +420,7 @@ extension NativeChecks {
     spoken.speaking()
     clock += 20
     precondition(spoken.wasPrivate(during: SpokenSpan(from: 99.6, to: 102)))
+    precondition(spoken.wasPrivate(lately: 30) && !spoken.wasPrivate(lately: 20))
     precondition(!spoken.wasPrivate(during: SpokenSpan(from: 105, to: 106)))
     precondition(!spoken.wasPrivate(during: nil))
     place = .offLimits

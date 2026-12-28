@@ -7,7 +7,8 @@ extension NativeChecks {
   private static let right = CGRect(x: 720, y: 40, width: 700, height: 900)
 
   private static func browserWindow(
-    _ title: String, at box: CGRect, badge: String? = nil, crowd: Int = 0
+    _ title: String, at box: CGRect, badge: String? = nil, crowd: Int = 0,
+    under more: MadeUpWindow.Part? = nil
   ) -> MadeUpWindow.Part {
     let bar = MadeUpWindow.Part(
       "toolbar", kAXToolbarRole, CGRect(x: box.minX, y: box.minY, width: box.width, height: 40), [:],
@@ -20,7 +21,8 @@ extension NativeChecks {
       [kAXTitleAttribute: "Book a visit", kAXEnabledAttribute: true])
     return MadeUpWindow.Part(
       "window " + title, kAXWindowRole, box,
-      [kAXTitleAttribute: title, kAXSubroleAttribute: kAXStandardWindowSubrole], [bar, button])
+      [kAXTitleAttribute: title, kAXSubroleAttribute: kAXStandardWindowSubrole],
+      (more.map { [$0] } ?? []) + [bar, button])
   }
 
   private static func row(_ id: Int, _ pid: pid_t, _ title: String, _ box: CGRect)
@@ -133,6 +135,92 @@ extension NativeChecks {
       guard PrivacyFilter.browserSaysPrivate(title, browser: "Safari") == says else {
         fatalError("“\(title)” isn’t told apart")
       }
+    }
+    // A browser says it in its own language. These are read from the browsers themselves.
+    let chrome = [
+      ("Incognito", "Incognito (2)"), ("Inkognito", "Inkognito (2)"), ("Incognito", "2 avointa incognito-ikkunaa"),
+      ("Navigation privée", "Navigation privée (2)"), ("गुप्त", "गुप्त (2)"), ("incógnito", "Incógnito (2)"),
+      ("anonym", "Inkognito (2)"), ("Modo anônimo", "Anônimas (2)"), ("инкогнито", "2 окна в режиме инкогнито"),
+      ("التصفح المتخفي", "3 نوافذ للتصفُّح المتخفي"), ("无痕", "无痕模式（已打开 2 个窗口）"),
+    ]
+    let ordinary = [
+      ("Gast", "Gast"), ("gäst", "Gäst"), ("invité", "Invité"), ("uppdatering tillgänglig", "Uppdatera"),
+      ("mise à jour disponible", "Mettre à jour"), ("Update is available", "Update"),
+    ]
+    for (word, button) in chrome {
+      let title = "Clinic - Google Chrome (\(word))"
+      check("“\(button)” on a button", unseen([news, browserWindow("Clinic", at: right, badge: button)], both), [2])
+      check("“\(title)”", unseen([news, browserWindow(title, at: right)], both), [2])
+    }
+    for (word, button) in ordinary {
+      let title = "Clinic - Google Chrome (\(word))"
+      check("“\(title)”", unseen([news, browserWindow(title, at: right, badge: button)], both), [])
+    }
+    // A small window that a page opened has no buttons at all.
+    let small = MadeUpWindow.Part(
+      "small", kAXWindowRole, right,
+      [kAXTitleAttribute: "Clinic – Google Chrome (Inkognito)", kAXSubroleAttribute: kAXStandardWindowSubrole])
+    check("a small private window", unseen([news, small], both), [2])
+    // Chrome in Russian puts the name of a profile there, and the button has it as well.
+    let profile = "Clinic - Google Chrome (Работа)"
+    check("a profile", unseen([news, browserWindow(profile, at: right, badge: "Работа")], both), [])
+    // Bookmarks can be called anything.
+    for (bar, folder) in [("Bookmarks", "Private"), ("Bokmärken", "Inkognito"), ("Favoris", "Navigation privée"),
+      ("Marque-pages", "Navigation privée")] {
+      let bookmarks = MadeUpWindow.Part(
+        "bookmarks", kAXToolbarRole, .zero, [kAXDescriptionAttribute: bar],
+        [MadeUpWindow.Part("folder", kAXPopUpButtonRole, .zero, [kAXTitleAttribute: folder])])
+      check("a bookmark called “\(folder)”", unseen([news, browserWindow("Clinic", at: right, under: bookmarks)], both), [])
+      check(
+        "the same in a private window",
+        unseen([news, browserWindow("Clinic", at: right, badge: "Inkognito", under: bookmarks)], both), [2])
+    }
+    for label in [
+      "Privat surfning", "Yksityinen selaus", "Privat browsing", "Navigation privée", "Navegación privada",
+      "Privat surfinformation", "smart sökfält i ett privat fönster", "smart søgefelt i et privat vindue",
+      "älykäs hakukenttä yksityisessä ikkunassa", "champ de recherche intelligente dans une fenêtre privée",
+      "गोपनीय विंडो में स्मार्ट खोज फ़ील्ड", "campo de búsqueda inteligente en una ventana privada",
+    ] {
+      check("“\(label)”", unseen([news, browserWindow("Clinic", at: right, badge: label)], both), [2])
+    }
+    for label in [
+      "Privat", "Privé", "Open a new private browsing window (⇧⌘P)", "Bagong Private Window",
+      "Nytt inkognitofönster", "Nytt privat fönster", "Nouvelle fenêtre de navigation privée",
+      "Nouvelle fenêtre privée", "Uusi incognito-ikkuna", "Nuova finestra Incognito", "Nueva ventana de Incógnito", "Öppna länk i nytt privat fönster",
+    ] {
+      check("“\(label)”", unseen([news, browserWindow("Clinic", at: right, badge: label)], both), [])
+    }
+    for (title, browser, says) in [
+      ("Klinik – Google Chrome (Inkognito)", "Google Chrome", true), ("Klinik - Google Chrome（无痕）", "Google Chrome", true),
+      ("„Klinik– „Google Chrome““ (Inkognito)", "Google Chrome", true),
+      ("Klinik - Google Chrome (Inkognito) (uppdatering tillgänglig)", "Google Chrome", true),
+      ("Klinik - Google Chrome Beta (Inkognito)", "Google Chrome Beta", true),
+      ("Klinik - Brave (Privat)", "Brave Browser", true), ("Klinik - Brave (Приватное)", "Brave Browser", true),
+      ("Klinik — Privat surfning", "Firefox", true), ("Mozilla Firefox — Navigation privée de Mozilla Firefox", "Firefox", true),
+      ("Klinik - Google Chrome (Inkognito) (Update (2))", "Google Chrome", true),
+      ("Klinik - 개발자용 Chrome (시크릿 모드)", "Google Chrome Dev", true),
+      ("Klinik različica beta Google Chroma (anonimni način)", "Google Chrome Beta", true),
+      ("Brabhsadh prìobhaideach – Mozilla Firefox", "Firefox", true),
+      ("Klinik, privat surfning", "Safari", true), ("Klinik، التصفح الخاص", "Safari", true),
+      ("Klinik、プライベートブラウズ", "Safari", true), ("Privat surfning", "Safari", true), ("Klinik — गोपनीय ब्राउज़िंग", "Safari", true),
+      ("Klinik - Google Chrome (uppdatering tillgänglig)", "Google Chrome", false),
+      ("Klinik - Google Chrome (gäst)", "Google Chrome", false),
+      ("Klinik - Google Chrome – Anna (Privat)", "Google Chrome", false),
+      ("Klinik - Google Chrome: Anna (Privat)", "Google Chrome", false),
+      ("Vad är inkognito? (Inkognito) - Google Chrome", "Google Chrome", false),
+      ("Klinik - Google Chrome – Privat surfning", "Google Chrome", false),
+      ("Så fungerar Google Chrome (anonym)", "Google Chrome", false),
+      ("Kalender — Privat surfning?", "Google Chrome", false), ("Klinik, privat surfning", "Google Chrome", false),
+      ("Vad är privat surfning? - Google Chrome", "Google Chrome", false),
+      ("Privat surfning", "Firefox", false), ("Navigation privée – Wikipédia", "Safari", false), ("Privat surfning – Wikipedia", "Firefox", false),
+      ("Interview (anonym)", "Safari", false), ("Kalender — Privat", "Safari", false),
+    ] as [(String, String, Bool?)] {
+      guard PrivacyFilter.browserSaysPrivate(title, browser: browser) == says else {
+        fatalError("“\(title)” isn’t told apart")
+      }
+    }
+    for title in ["Interview (anonym)", "Rapport (गुप्त)", "Kalender — Privat", "Inkognito.mov"] {
+      guard !PrivacyFilter.isPrivateWindowTitle(title) else { fatalError("“\(title)” in any other app") }
     }
     check("a skipped browser", unseen([news], both + [other], excluded: [target.id]), [1, 2])
     check("a skipped app", unseen([news], [both[0], other], excluded: ["com.apple.finder"]), [4])
@@ -396,7 +484,8 @@ extension NativeChecks {
     print("Slow browsers: no picture until Saga knows, and ordinary windows aren’t held up.")
   }
 
-  private static let paint = CGRect(x: 60, y: 120, width: 160, height: 120)
+  /// Not at the left edge: Stage Manager moves windows away from there.
+  private static let paint = CGRect(x: 640, y: 160, width: 160, height: 120)
 
   /// Another program with a small pink window that calls itself private. It never comes to the front.
   @MainActor static func pinkWindow(_ title: String) async throws {

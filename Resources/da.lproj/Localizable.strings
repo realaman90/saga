@@ -113,6 +113,7 @@
 "Any Model · Text-Only Live" = "Alle modeller · Live med svar på skrift";
 "Anything" = "Alt muligt";
 "Arranging…" = "Arrangerer…";
+"As soon as you log in, I’m ready in the background." = "Så snart du logger ind, er jeg klar i baggrunden.";
 "Ask" = "Spørg";
 "Ask %@, %@" = "Spørg %@, %@";
 "Ask again" = "Spørg igen";
@@ -221,7 +222,6 @@
 "Clicking…" = "Klikker…";
 "Close" = "Luk";
 "Close guide" = "Luk guiden";
-"Close Saga" = "Slut Saga";
 "Closed a section" = "Lukkede et afsnit";
 "Cloudflare account ID" = "Account ID fra Cloudflare";
 "comes with the brain" = "følger med hjernen";
@@ -359,12 +359,14 @@
 "Hi, I’m Saga." = "Hej, jeg er Saga.";
 "Hide from screen share" = "Skjul ved skærmdeling";
 "Hide it from screen share" = "Skjul Saga ved skærmdeling";
+"Hide Saga" = "Skjul Saga";
 "High" = "Høj";
 "Hold %@ to answer, or choose below." = "Hold %@ nede for at svare, eller vælg nedenfor.";
 "Hold %@ to talk" = "Hold %@ nede og tal";
 "Hold left ⌘ to talk" = "Hold venstre ⌘ nede og tal";
 "Hold right ⌘ to talk" = "Hold højre ⌘ nede og tal";
 "How long it thinks" = "Hvor længe den tænker";
+"How you say things" = "Sådan siger du det";
 "I already know something about that, or it just changed. Close this and take a look." = "Jeg ved allerede noget om det, eller også er det lige blevet ændret. Luk det her, og se efter.";
 "I answered" = "Jeg svarede";
 "I answered on your screen." = "Jeg svarede på din skærm.";
@@ -542,8 +544,10 @@
 "I’m not remembering anything" = "Hukommelsen er slået fra";
 "I’m not sure the last step worked. Have a look." = "Jeg er ikke sikker på, at det sidste trin virkede. Tag et kig.";
 "I’m not sure which website you mean. Say its address, like “chess.com”." = "Jeg er ikke sikker på, hvilken hjemmeside du mener. Sig adressen, f.eks. ”chess.com”.";
+"I’m only here after you open me." = "Jeg er her først, når du åbner mig.";
 "I’m still learning %lld things from what you open." = "Jeg er stadig ved at lære %lld ting af det, du åbner.";
 "I’m still learning 1 thing from what you open." = "Jeg er stadig ved at lære 1 ting af det, du åbner.";
+"I’m switched off in System Settings. The switch takes you there." = "Jeg er slået fra i Systemindstillinger. Kontakten fører dig derhen.";
 "Join" = "Tilmeld";
 "Joining…" = "Tilmelder…";
 "Just the name of the site, not its address." = "Kun navnet på siden, ikke adressen.";
@@ -570,6 +574,7 @@
 "Last time" = "Brugt sidst";
 "Lately" = "For nylig";
 "Later" = "Senere";
+"Learn my words" = "Lær mine ord";
 "Leaving full screen…" = "Går ud af fuld skærm…";
 "left" = "venstre";
 "Left full screen" = "Gik ud af fuld skærm";
@@ -912,6 +917,7 @@
 "Start Native Live from the microphone and choose to share the front window. For a custom task model, choose one that accepts images." = "Start Native Live med mikrofonen, og vælg at dele det forreste vindue. Hvis du selv vælger opgavemodel, skal den kunne se billeder.";
 "Start or stop listening" = "Start eller stop med at lytte";
 "Start Saga Live" = "Start Saga Live";
+"Start Saga with the Mac" = "Start Saga sammen med denne Mac";
 "Start voice + share front window" = "Start samtale + del forreste vindue";
 "Start voice only" = "Start samtale uden skærmdeling";
 "Starting Live…" = "Starter Live…";
@@ -1019,7 +1025,7 @@
 "The windows you use are off now, because your yes was for somebody else. Turn them on again if you like." = "Noter om dine vinduer er nu slået fra, fordi dit ja gjaldt en anden. Slå dem til igen, hvis du vil.";
 "The windows you use show up here, with the time." = "De vinduer, du bruger, dukker op her med klokkeslæt.";
 "The windows you use stay off. Turn them on again if you like." = "Noter om dine vinduer er stadig slået fra. Slå dem til igen, hvis du vil.";
-"Their names and addresses, the words in them and the time. Never a picture. Kept until you press Forget." = "Vinduernes navne og adresser, ordene i dem og tidspunktet. Aldrig et billede. Gemmes, indtil du trykker på Glem.";
+"Their names, the words in them and the time. Never a picture, and of a link only the website. Kept until you press Forget." = "Vinduernes navne, ordene i dem og tidspunktet. Aldrig et billede, og af et link kun webstedet. Gemmes, indtil du trykker på Glem.";
 "Then %@ thinks too, and doesn’t get what I remember about you." = "Så tænker %@ også og får ikke det, jeg husker om dig.";
 "Then I’ll stop talking out loud" = "Så holder jeg op med at svare højt";
 "Then nobody thinks for me, until you sign in again or pick another brain." = "Så er der ingen, der tænker for mig, før du logger ind igen eller vælger en anden hjerne.";
@@ -1154,6 +1160,7 @@
 "When you ask me something, I look at your screen, and whoever thinks for me gets the picture. You can turn that off in Settings." = "Når du beder mig om noget, ser jeg på din skærm, og den, der tænker for mig, får billedet. Du kan slå det fra i Indstillinger.";
 "When you say %@, you mean %@." = "Når du siger %@, mener du %@.";
 "When you start, %@ hears you until you stop." = "Når du starter, hører %@ dig, indtil du stopper.";
+"When your words have worked once or twice, I do it right away. They stay on this Mac." = "Når dine ord har virket en eller to gange, gør jeg det med det samme. De bliver på denne Mac.";
 "Where do I get one?" = "Hvor får jeg sådan en?";
 "Which app should I skip?" = "Hvilken app skal jeg springe over?";
 "while we talk" = "mens vi taler sammen";
@@ -1248,5 +1255,11 @@
 "Zoomed out one step." = "Zoomede ét trin ud.";
 "Zoomed out to %@%%." = "Zoomede ud til %@ %%.";
 "“%@”" = "”%@”";
+"“%@” is %@." = "”%@” er %@.";
+"“%@” opens %@." = "”%@” åbner %@.";
+"“%@” opens what you name." = "”%@” åbner det, du nævner.";
+"“%@” scrolls down." = "”%@” ruller ned.";
+"“%@” scrolls up." = "”%@” ruller op.";
+"“%@” works right away." = "”%@” virker med det samme.";
 "⌃ Control" = "⌃ ctrl";
 "⌥ Option" = "⌥ Alternativ";

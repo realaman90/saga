@@ -86,7 +86,7 @@ enum NavigationPolicy {
 
   static func risk(_ label: String) -> ActionRisk {
     let trimmed = normalized(label)
-    guard !trimmed.isEmpty, label.utf16.count <= 90, !Sharing.sensitive(label),
+    guard !trimmed.isEmpty, label.utf16.count <= 90, !Sharing.staysHere(label),
       label.wholeMatch(of: labelCharacters) != nil
     else { return .blocked }
     return wordRisk(label)

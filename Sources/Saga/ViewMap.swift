@@ -310,14 +310,14 @@ struct ZoomMeter: Equatable {
       if let value = names.compactMap(ZoomDirection.reading).first {
         readings.append(ZoomMeter(box: b, value: value))
       } else if role == kAXStaticTextRole, let name = names.first, name.utf16.count <= 120,
-        name.count > 2, b.width > 20, b.height > 8, !Sharing.sensitive(name)
+        name.count > 2, b.width > 20, b.height > 8, !Sharing.staysHere(name)
       {
         if textFrames[name] != nil { repeats.insert(name) }
         if !repeats.contains(name) { textFrames[name] = b } else { textFrames[name] = nil }
       }
       guard role == kAXButtonRole || role == kAXMenuItemRole,
         !ButtonPolicy.windowControl(kind.subrole), !names.isEmpty,
-        names.allSatisfy({ !Sharing.sensitive($0) }), try tree.url(el) == nil,
+        names.allSatisfy({ !Sharing.staysHere($0) }), try tree.url(el) == nil,
         try tree.inWindow(el)
       else { return }
       let directions = names.compactMap { ZoomDirection.label($0) ?? ZoomDirection.symbol($0) }

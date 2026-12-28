@@ -18,6 +18,9 @@ case "${1:-}" in
 esac
 profile="${SAGA_NOTARY_PROFILE:-saga-release}"
 
+# A browser can change what it calls a private window in any update.
+node Scripts/private-words.mjs
+
 identity="${SAGA_SIGN_IDENTITY:-}"
 if [[ -z "$identity" ]]; then
   found="$(security find-identity -v -p codesigning | awk '/"Developer ID Application:/ {print $2}')"

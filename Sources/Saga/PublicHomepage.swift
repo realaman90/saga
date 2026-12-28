@@ -32,35 +32,25 @@ struct PublicHomepage {
     ) { String($0.output.1) }
   }
 
-  /// A link without what can hold a key to an account: what follows ? or #, and the part of a path
-  /// that is one. The engine does the same.
-  static func withoutKeys(_ text: String) -> String {
-    text.replacing(
-      /(https?:\/\/)?(www\.)?((?:[a-z0-9](?:[a-z0-9-]*[a-z0-9])?\.)+[a-z]{2,24})(\/[^\s?#"'“”‘’<>()]*)?([?#][^\s"'“”‘’<>()]*)?/
-        .ignoresCase()
-    ) { match in
-      let (whole, scheme, www, host, path, query) = match.output
-      guard scheme != nil || www != nil || path != nil
-        || query?.contains(where: { !"?#.,!".contains($0) }) == true
-      else { return String(whole) }
-      var kept = [Substring]()
-      for part in (path ?? "").split(separator: "/") {
-        if looksLikeKey(part) { break }
-        kept.append(part)
-        if part.lowercased().wholeMatch(of: opensAccount) != nil { break }
-      }
-      let end = whole.last.map { ".,!?".contains($0) ? String($0) : "" } ?? ""
-      let line = kept.reduce(String(host)) { $0 + "/" + $1 }
-      return line.replacing(/[\/.,!]+$/, with: "") + end
+  /// An address without what can hold a key to an account. The engine does the same.
+  static func withoutKeys(_ text: String) -> String { Sharing.withoutKeys(text) }
+  static func plainPath(_ path: String) -> String {
+    var kept = ""
+    for part in path.split(separator: "/", omittingEmptySubsequences: false).dropFirst() {
+      if looksLikeKey(part) { break }
+      kept += "/" + part
+      if opens(String(part)) { break }
     }
+    return String(Sharing.withoutEnd(kept[...], "/.,!"))
   }
   private static let opensAccount =
     /(?:(?:password-?)?reset(?:-?password)?|verify|verification|confirm|confirmation|invite|invitation|magic(?:-?link)?|token|activate|activation|unsubscribe|log-?in|sign-?in|auth|oauth2?|callback|recover|recovery|unlock)/
-  private static func looksLikeKey(_ part: Substring) -> Bool {
-    let changes = zip(part, part.dropFirst()).count {
-      $0.isNumber && $1.isLetter || $0.isLetter && $1.isNumber
-    }
-    return part.count >= 16 && changes >= 4
+  static func opens(_ part: String) -> Bool { part.lowercased().wholeMatch(of: opensAccount) != nil }
+  static func looksLikeKey(_ part: Substring) -> Bool {
+    let bytes = Array(part.utf8)
+    let letter = { (byte: UInt8) in 97...122 ~= byte | 32 }, digit = { (byte: UInt8) in 48...57 ~= byte }
+    let changes = zip(bytes, bytes.dropFirst()).count { digit($0) && letter($1) || letter($0) && digit($1) }
+    return part.utf16.count >= 16 && changes >= 4
   }
 
   /// Both are pages of one site: "play.chess.com" and "chess.com".
@@ -117,6 +107,18 @@ struct PublicHomepage {
           && said[at + 1].wholeMatch(of: /[a-z]{2,24}/) != nil
           && (1...4).contains { at >= $0 && said[(at - $0)..<at].joined() == brand }
       }
+  }
+
+  /// "Open chase dot com" is no chess.com, just like "open chase.com". In "open Google to search for
+  /// chase dot com" it is what to look for.
+  private static func saysElsewhere(_ text: String, _ host: String) -> Bool {
+    guard !saysAddress(text[...], host), let first = clauses(subject(text) ?? "").first,
+      let said = words(first).prefixMatch(
+        of: /((?:(?!(?:to|for|on|in|at|with|from|about) )[\p{L}\p{N}]+ ){1,5})dot [a-z]{2,24}(?![\p{L}\p{N}])/)
+    else { return false }
+    let name = said.output.1.split(separator: " ")
+    let brand = site(of: host).prefix { $0 != "." }.replacing("-", with: "")
+    return name.contains("dot") || !name.indices.contains { name[$0...].joined() == brand }
   }
 
   private static func clauses(_ text: String) -> [Substring] {
@@ -268,12 +270,25 @@ struct PublicHomepage {
     review = confirm
   }
 
+  /// One from Saga's own list, or one it learned after it opened before. Engine/instant.ts only gives
+  /// it when nothing else was said, so there is nothing to ask.
+  init(known host: String) throws {
+    guard Self.publicHost(host) == host, NavigationPolicy.safeName(host),
+      let url = URL(string: "https://" + host + "/"), url.host == host
+    else { throw Stop.siteName }
+    self.host = host
+    self.url = url
+    review = false
+  }
+
   /// The person sees the address and says yes before it opens. The engine decides with the same rule.
   private static func mustAsk(
     _ host: String, _ request: String, _ recent: [[String: String]], literal: Bool, later: Bool
   ) -> Bool {
     // "Open chest.com" may be a slip of the ear. The person decides, never the model.
-    if !addresses(in: request).isEmpty && !literal || saysAnother(request[...], host) { return true }
+    if !addresses(in: request).isEmpty && !literal || saysAnother(request[...], host)
+      || saysElsewhere(request, host)
+    { return true }
     if named(host, in: request) { return later && host != site(of: host) && !literal }
     if later { return true }
     // From here on nothing but their own words has led to this site.
@@ -388,6 +403,12 @@ struct PublicHomepage {
       if let page = try WebPage.read(app, in: fresh), !home.matches(page.url) { throw Stop.changed }
     case .front: break
     }
+  }
+
+  /// The address of this very site was there to see.
+  var seen: Bool {
+    if case .front = proof { return false }
+    return home.sentTo == nil && !home.keepsQuiet
   }
 
   func payload(turn: Int = 1) -> Payload {

@@ -7,7 +7,8 @@ struct InputIntent {
   let request: String
   let text: String
   let insertion: String?
-  init(_ request: String) throws {
+  init(_ asked: String) throws {
+    let request = PublicHomepage.withoutKeys(asked)
     guard !request.isEmpty, request.utf16.count <= 1500, !Sharing.sensitive(request) else {
       throw Stop.blocked
     }

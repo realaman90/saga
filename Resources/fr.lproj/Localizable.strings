@@ -113,6 +113,7 @@
 "Any Model · Text-Only Live" = "Tous modèles · Live en texte seul";
 "Anything" = "Une info";
 "Arranging…" = "Rangement…";
+"As soon as you log in, I’m ready in the background." = "Dès que vous ouvrez votre session, je suis là, en arrière-plan.";
 "Ask" = "Demander";
 "Ask %@, %@" = "Demander à %@, %@";
 "Ask again" = "Redemander";
@@ -221,7 +222,6 @@
 "Clicking…" = "Clic…";
 "Close" = "Fermer";
 "Close guide" = "Fermer le guide";
-"Close Saga" = "Quitter Saga";
 "Closed a section" = "Section repliée";
 "Cloudflare account ID" = "ID de compte Cloudflare";
 "comes with the brain" = "inclus avec le cerveau";
@@ -359,12 +359,14 @@
 "Hi, I’m Saga." = "Bonjour, je suis Saga.";
 "Hide from screen share" = "Masquer en partage d’écran";
 "Hide it from screen share" = "Masquer Saga en partage d’écran";
+"Hide Saga" = "Masquer Saga";
 "High" = "Élevé";
 "Hold %@ to answer, or choose below." = "Maintenez %@ pour répondre, ou cliquez plus bas.";
 "Hold %@ to talk" = "Maintenez %@ pour parler";
 "Hold left ⌘ to talk" = "Maintenez ⌘ gauche pour parler";
 "Hold right ⌘ to talk" = "Maintenez ⌘ droite pour parler";
 "How long it thinks" = "Durée de réflexion";
+"How you say things" = "Vos façons de dire";
 "I already know something about that, or it just changed. Close this and take a look." = "Je sais déjà quelque chose là-dessus, ou ça vient de changer. Fermez cette fenêtre et regardez.";
 "I answered" = "J’ai répondu";
 "I answered on your screen." = "J’ai répondu sur votre écran.";
@@ -542,8 +544,10 @@
 "I’m not remembering anything" = "Je ne retiens rien";
 "I’m not sure the last step worked. Have a look." = "Je ne sais pas si la dernière étape a marché. Jetez un œil.";
 "I’m not sure which website you mean. Say its address, like “chess.com”." = "Je ne sais pas de quel site vous parlez. Dites son adresse, comme « chess.com ».";
+"I’m only here after you open me." = "Je suis là seulement quand vous m’ouvrez.";
 "I’m still learning %lld things from what you open." = "J’apprends encore %lld choses à partir de ce que vous ouvrez.";
 "I’m still learning 1 thing from what you open." = "J’apprends encore 1 chose à partir de ce que vous ouvrez.";
+"I’m switched off in System Settings. The switch takes you there." = "L’ouverture automatique est coupée dans Réglages Système. Le bouton vous y emmène.";
 "Join" = "S’inscrire";
 "Joining…" = "Inscription…";
 "Just the name of the site, not its address." = "Juste le nom du site, pas son adresse.";
@@ -570,6 +574,7 @@
 "Last time" = "Dernière fois";
 "Lately" = "Récemment";
 "Later" = "Plus tard";
+"Learn my words" = "Apprendre mes mots";
 "Leaving full screen…" = "Sortie du plein écran…";
 "left" = "gauche";
 "Left full screen" = "Sortie du plein écran";
@@ -912,6 +917,7 @@
 "Start Native Live from the microphone and choose to share the front window. For a custom task model, choose one that accepts images." = "Démarrez Native Live depuis le micro et choisissez de partager la fenêtre active. Si vous utilisez votre propre modèle de tâche, prenez-en un qui accepte les images.";
 "Start or stop listening" = "Démarrer ou arrêter l’écoute";
 "Start Saga Live" = "Démarrer Saga Live";
+"Start Saga with the Mac" = "Démarrer Saga avec le Mac";
 "Start voice + share front window" = "Parler + partager la fenêtre active";
 "Start voice only" = "Parler seulement";
 "Starting Live…" = "Démarrage de Live…";
@@ -1019,7 +1025,7 @@
 "The windows you use are off now, because your yes was for somebody else. Turn them on again if you like." = "Je ne note plus les fenêtres utilisées, car votre accord concernait quelqu’un d’autre. Réactivez ce choix si vous voulez.";
 "The windows you use show up here, with the time." = "Les fenêtres que vous utilisez s’affichent ici, avec l’heure.";
 "The windows you use stay off. Turn them on again if you like." = "Je ne note toujours pas les fenêtres utilisées. Réactivez ce choix si vous voulez.";
-"Their names and addresses, the words in them and the time. Never a picture. Kept until you press Forget." = "Leur nom et leur adresse, les mots qu’elles contiennent et l’heure. Jamais d’image. Tout est gardé jusqu’à ce que vous cliquiez sur Oublier.";
+"Their names, the words in them and the time. Never a picture, and of a link only the website. Kept until you press Forget." = "Leur nom, les mots qu’elles contiennent et l’heure. Jamais d’image, et d’un lien seulement le site. Tout est gardé jusqu’à ce que vous cliquiez sur Oublier.";
 "Then %@ thinks too, and doesn’t get what I remember about you." = "Alors %@ réfléchit aussi, sans recevoir ce que je retiens sur vous.";
 "Then I’ll stop talking out loud" = "Alors, je ne parle plus à voix haute";
 "Then nobody thinks for me, until you sign in again or pick another brain." = "Plus personne ne réfléchira pour moi. Il faudra vous reconnecter ou choisir un autre cerveau.";
@@ -1154,6 +1160,7 @@
 "When you ask me something, I look at your screen, and whoever thinks for me gets the picture. You can turn that off in Settings." = "Quand vous me demandez quelque chose, je regarde votre écran, et le modèle qui réfléchit pour moi reçoit l’image. Vous pouvez désactiver cela dans Réglages.";
 "When you say %@, you mean %@." = "Quand vous dites %@, vous voulez dire %@.";
 "When you start, %@ hears you until you stop." = "Dès que vous commencez, %@ vous entend jusqu’à ce que vous arrêtiez.";
+"When your words have worked once or twice, I do it right away. They stay on this Mac." = "Quand vos mots ont marché une ou deux fois, je le fais tout de suite. Ils restent sur ce Mac.";
 "Where do I get one?" = "Où en trouver une ?";
 "Which app should I skip?" = "Quelle app dois-je éviter ?";
 "while we talk" = "quand on parle";
@@ -1248,5 +1255,11 @@
 "Zoomed out one step." = "Zoom arrière d’un cran.";
 "Zoomed out to %@%%." = "Zoom arrière à %@ %%.";
 "“%@”" = "« %@ »";
+"“%@” is %@." = "« %@ », c’est %@.";
+"“%@” opens %@." = "« %@ » ouvre %@.";
+"“%@” opens what you name." = "« %@ » ouvre ce que vous nommez.";
+"“%@” scrolls down." = "« %@ » fait défiler vers le bas.";
+"“%@” scrolls up." = "« %@ » fait défiler vers le haut.";
+"“%@” works right away." = "« %@ » marche tout de suite.";
 "⌃ Control" = "⌃ Contrôle";
 "⌥ Option" = "⌥ Option";

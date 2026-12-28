@@ -168,7 +168,8 @@ extension NativeChecks {
     func draw(
       _ name: String, _ stand: SettingsStand, _ room: BrainRoom, _ section: Section = .brain,
       height: CGFloat = SettingsView.size.height, grants: MacAccess = .init(control: true, screen: true),
-      account: SagaAccount? = nil, language: LanguageChoice? = nil, version: NewVersion? = nil
+      account: SagaAccount? = nil, language: LanguageChoice? = nil, version: NewVersion? = nil,
+      start: StartsWithMac? = nil
     ) async throws {
       if let only, !name.contains(only) { return }
       let setup = Setup()
@@ -176,7 +177,7 @@ extension NativeChecks {
       setup.section = section
       try await take(name, NSSize(width: SettingsView.size.width, height: height)) {
         SettingsView(setup: setup, settings: stand.prefs, releaseEmails: true, room: room, account: account,
-          language: language ?? still(), version: version)
+          language: language ?? still(), version: version, start: start)
       }
     }
     // Never the real choice of this Mac.
@@ -623,6 +624,12 @@ extension NativeChecks {
     kept.set("0.2.0", forKey: "newestVersion")
     let newer = NewVersion(offered: true, current: "0.1.0", defaults: kept)
     try await draw("talk-newer", claude, claude.room(ready), .talk, height: 1100, version: newer)
+    for state in [StartsWithMac.State.on, .off, .refused] {
+      let start = StartsWithMac(
+        app: URL(fileURLWithPath: "/Applications/Saga.app"),
+        list: .init(state: { state }, add: {}, remove: {}, open: {}), defaults: .forTest())
+      try await draw("talk-starts-\(state)", claude, claude.room(ready), .talk, height: 1100, start: start)
+    }
     try await draw(
       "talk-not-allowed", claude, claude.room(ready), .talk, grants: .init(control: true, screen: false))
     claude.prefs.share(true)

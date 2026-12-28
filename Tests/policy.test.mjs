@@ -1156,6 +1156,17 @@ const agree = offer(3,1,"Clear","button","confirmClear",true);
 const opening = {id:menu.id,effect:"revealed",approved:false};
 const pending = {id:clear.id,effect:"dialog",approved:true};
 
+test("a second question about a button has the address without its code", async () => {
+	const t = task({text:"Press continue on https://example.org/verify?code=482913", sharing:"display"});
+	await t.take();
+	await t.action({op:"inspectUI"});
+	await t.submit(receipt(1,"observed",{buttons:[offer(1,1,"Continue now","button","reveal")]}));
+	const choice = await t.action({op:"press",target:"continue"});
+	assert.equal(choice.type,"plan");
+	assert.equal(JSON.parse(choice.data).request,"Press continue on example.org/verify");
+	assert.ok(!JSON.stringify(choice).includes("482913"));
+});
+
 test("paired planning keeps the final choice with the task model, even on an exact prediction", async () => {
 	for (const sharing of ["display","map"]) {
 		const t = task({text:"Find the tools menu", quick:true, guidance:true, sharing});
@@ -1790,13 +1801,20 @@ test("a prior conversation cannot authorize an unrelated, negated, compound or u
 	for (const [text,details={},extra={}] of [
 		["What did I ask you to open?"], ["How do I open it?"],["Please do not open it"],["Never open it"],
 		["Open BoardLeaf",{next:["other"]}],["Open BoardLeaf",{browser:"AnotherBrowser"}],
-		["Open BoardLeaf",{other:"site"}],["Open BoardLeaf",{finish:true}],
+		["Open BoardLeaf",{other:"site"}],
 		["Open Notes",{},{macApp:{name:"Notes",heard:"Notes",opening:true,running:true}}],
 	]) {
 		const t=task({text,recentTurns:[websiteTurn],...extra});
 		const plan=await t.take();
 		if (plan.type === "plan") assert.equal((await t.action(visit(host,details))).type,"result",text);
 		else assert.equal(plan.type,"result");
+	}
+	// "And then I'm finished" says nothing new. Asking the model again for it took as long as the visit.
+	for (const finish of [true, false]) {
+		const t=task({text:"Open BoardLeaf",recentTurns:[websiteTurn]});
+		await t.take();
+		assert.equal((await t.action(visit(host,{finish}))).confirm,"false");
+		assert.equal((await t.submit(opened(host,false))).type,"complete");
 	}
 	// These may mean the site or something else, so the person says yes first.
 	for (const text of ["Open it and send it","Open it and download something","Open my own account","What is this?","Read this to me"]) {

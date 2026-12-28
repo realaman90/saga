@@ -193,8 +193,15 @@ final class Panel: NSPanel {
         try? await Task.sleep(for: .seconds(86_400))
       }
     }
-    access.startSetup()
-    NewVersion.shared.start { [weak self] in self?.mentionNewVersion() }
+    access.startSetup(quietly: StartsWithMac.openedSaga)
+    Task(priority: .utility) {
+      try? await Task.sleep(for: .seconds(2))
+      InstantWords.shared.warm()
+    }
+    NewVersion.shared.start { [weak self] in
+      // Not while the Mac starts, and not when Saga was put away. It says so when somebody turns to it.
+      if let self, !self.access.waits, self.win.isVisible { self.mentionNewVersion() }
+    }
   }
 
   /// A setting is announced just before it changes, so only the value handed over is the new one.
@@ -386,8 +393,8 @@ final class Panel: NSPanel {
       NSColor(calibratedRed: 0.18, green: 0.22, blue: 0.31, alpha: 0.93).cgColor
     closeButton.layer?.borderWidth = 0.8
     closeButton.layer?.borderColor = NSColor.white.withAlphaComponent(0.25).cgColor
-    symbol(closeButton, "xmark", translated("Close Saga"), 9)
-    closeButton.action = #selector(quit)
+    symbol(closeButton, "xmark", translated("Hide Saga"), 9)
+    closeButton.action = #selector(putAway)
     mic.wantsLayer = true
     mic.layer?.cornerRadius = 14
     mic.layer?.backgroundColor = NSColor.white.withAlphaComponent(0.11).cgColor
@@ -557,7 +564,6 @@ final class Panel: NSPanel {
     barDrag.menu = controls
     barDrag.toolTip = translated("Drag to move. Right-click for Saga Settings.")
   }
-  @objc func quit() { win.close() }
   func applicationWillTerminate(_ note: Notification) {
     keyWait?.invalidate()
     hid.stop()

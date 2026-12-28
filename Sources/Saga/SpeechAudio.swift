@@ -111,7 +111,11 @@ struct SpeechAudio {
     return data
   }
 
-  func upload(_ selection: SpeechSelection, credential: Credential?) throws -> URLRequest {
+  /// `names`: well-known ones that may be said, so that "open chess.com" isn't heard as one word. They
+  /// are the same for everybody. No app inventory, personal context or expected answers.
+  func upload(
+    _ selection: SpeechSelection, credential: Credential?, names: [String] = []
+  ) throws -> URLRequest {
     let path: String
     switch selection.source {
     case .local: path = SpeechCatalog.local + "/v1/audio/transcriptions"
@@ -155,6 +159,18 @@ struct SpeechAudio {
       line("Content-Disposition: form-data; name=\"model\"")
       line("")
       line(selection.model)
+    }
+    if selection.source == .provider(.openAI), selection.model.hasPrefix("gpt-transcribe"),
+      !names.isEmpty
+    {
+      let setting =
+        "Short spoken instructions to a voice assistant on a computer, such as opening an app or a website, and questions about what is on the screen."
+      for (field, value) in [("prompt", setting)] + names.map({ ("keywords[]", $0) }) {
+        line("--" + boundary)
+        line("Content-Disposition: form-data; name=\"\(field)\"")
+        line("")
+        line(value)
+      }
     }
     line("--" + boundary)
     let name = fish ? "audio" : "file"
